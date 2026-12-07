@@ -309,6 +309,8 @@ test('sem objetivo: um item do backlog vira o objetivo', async ($, on) => {
   const md = ler(d, 'SLATE.md') as string
   expect(md).toContain('## Goal\nb')
   expect(md).toContain('## Backlog\n- a\n')
+  // a ideia continua como tarefa, para o detalhe não se perder
+  expect(md).toContain('## Tasks\n- [ ] b\n')
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
 })
 

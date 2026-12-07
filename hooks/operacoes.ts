@@ -148,7 +148,8 @@ export function promoverIdeia(c: Caderno, indice: number): Caderno {
 
 export function usarBacklogComoObjetivo(c: Caderno, indice: number, hoje: string, branch?: string): Caderno {
   const item = ideiaExiste(c, indice)
-  const comObjetivo = definirObjetivo(c, item.texto, hoje, branch)
+  // O título vira o objetivo, e a ideia continua como primeira tarefa, com o detalhe
+  const comObjetivo = adicionarTarefas(definirObjetivo(c, item.texto, hoje, branch), [item.texto], [item.detalhe ?? ''])
   return { ...comObjetivo, backlog: c.backlog.filter((_, i) => i !== indice) }
 }
 

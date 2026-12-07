@@ -271,3 +271,11 @@ test('o detalhe mantém linhas em branco do meio e o recuo, e tira as das pontas
   const c = detalharTarefa(adicionarTarefas(comObjetivo(), ['a']), 1, '\n\num\n\n  - item\n\n')
   expect(c.tarefas[0]?.detalhe).toBe('um\n\n  - item')
 })
+
+test('usarBacklogComoObjetivo mantém a ideia como primeira tarefa, com o detalhe', () => {
+  const c = adicionarBacklog(adicionarBacklog(CADERNO_VAZIO, 'outra'), 'melhorar detalhes', 'como nas notas\n\nsem Shift+Enter')
+  const d = usarBacklogComoObjetivo(c, 1, '2026-12-07', 'main')
+  expect(d.objetivo).toEqual({ texto: 'melhorar detalhes', inicio: '2026-12-07', branch: 'main' })
+  expect(d.tarefas).toEqual([{ texto: 'melhorar detalhes', estado: 'pendente', detalhe: 'como nas notas\n\nsem Shift+Enter' }])
+  expect(d.backlog.map((b) => b.texto)).toEqual(['outra'])
+})
