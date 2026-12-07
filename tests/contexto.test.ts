@@ -143,3 +143,15 @@ test('um detalhe de várias linhas aparece numa linha só no contexto', () => {
   }
   expect(montarContexto(c, { somenteLeitura: false })).toContain('1. [ ] a — um / dois\n')
 })
+
+test('as notas vão para o contexto numa linha só, cortadas se forem longas, com e sem objetivo', () => {
+  const notas = 'um\ndois ' + 'x'.repeat(400)
+  for (const objetivo of [null, { texto: 'o', inicio: '' }]) {
+    const t = montarContexto({ ...CADERNO_VAZIO, objetivo, notas }, { somenteLeitura: false })
+    const linha = t.split('\n').find((l) => l.startsWith('Notas do Raph'))
+    expect(linha).toBeDefined()
+    expect(linha).toContain('um / dois x')
+    expect(linha?.endsWith('…')).toBe(true)
+  }
+  expect(montarContexto(CADERNO_VAZIO, { somenteLeitura: false })).not.toContain('Notas do Raph')
+})

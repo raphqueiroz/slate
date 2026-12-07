@@ -7,6 +7,7 @@ const MAX_TAREFAS = 15
 const MAX_BACKLOG = 10
 const MAX_HISTORICO = 3
 const MAX_DETALHE = 80
+const MAX_NOTAS = 300
 
 const SO_LEITURA = 'Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.'
 const SEM_OBJETIVO =
@@ -32,6 +33,12 @@ export function montarContexto(c: Caderno, o: { somenteLeitura: boolean; idioma?
   return linhas.join('\n')
 }
 
+/** As notas numa linha só, cortadas: o Claude sabe que existem, sem tratá-las como tarefas. */
+function linhaNotas(c: Caderno): string[] {
+  if (!c.notas?.trim()) return []
+  return [`Notas do Raph (ideias e insights ainda não prontos; não executar): ${cortar(c.notas.replace(/\s*\n\s*/g, ' / '), MAX_NOTAS)}`]
+}
+
 function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   const linhas = ['[Caderno do projeto]']
   if (o.somenteLeitura) linhas.push(SO_LEITURA)
@@ -45,6 +52,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
       const ultimo = c.historico[0].arquivo
       if (ultimo) linhas.push(`Resumo e decisões da última sessão: ${ultimo} (leia se o Raph quiser continuar dali).`)
     }
+    linhas.push(...linhaNotas(c))
     return linhas
   }
 
@@ -59,6 +67,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
     if (r) linhas.push(r)
   }
   if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} itens guardados (não executar sem o Raph pedir).`)
+  linhas.push(...linhaNotas(c))
   linhas.push(REGRAS)
   return linhas
 }

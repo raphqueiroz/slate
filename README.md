@@ -27,11 +27,15 @@ Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
 
 ## O painel
 
-O painel usa o fundo do próprio terminal, sem caixas e com 5 colunas de margem de cada lado: linhas finas separam o objetivo, as tarefas, o backlog e o rodapé. As cores vêm do tema do Claude Code. O sinal de cada tarefa mostra o status: `○` pendente, `◐` em andamento (laranja), `●` feita e `⊘` bloqueada. Enquanto o Claude trabalha, o `◐` pisca devagar.
+O painel tem três abas: **Planning** (objetivo, tarefas e backlog), **Notes** e **History**. Ele usa o fundo do próprio terminal, sem caixas e com 5 colunas de margem de cada lado: espaços em branco separam o cabeçalho, as tarefas e o backlog, e uma linha fina fica acima dos atalhos, no pé do painel. As cores vêm do tema do Claude Code. O sinal de cada tarefa mostra o status: `○` pendente, `◐` em andamento (laranja), `●` feita e `⊘` bloqueada. Enquanto o Claude trabalha, o `◐` pisca devagar.
 
 O cabeçalho mostra o objetivo, a branch, a data de início e há quanto tempo esta sessão começou. Numa segunda linha, só quando há algo, aparecem os arquivos com alterações não commitadas, os commits feitos desde o início do objetivo e as tarefas bloqueadas, em vermelho. O git é lido no máximo a cada 5 segundos, a cada minuto e no fim de cada turno.
 
-Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho.
+Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas ficam escondidas por padrão ("Show done" mostra), e a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor volta ao mesmo campo.
+
+### Notes
+
+Um bloco livre de markdown para ditar ideias e registrar insights que ainda não estão prontos para o backlog. Fica no `CADERNO.md`, na seção `## Notas`, e vale entre sessões. O Claude recebe as notas no contexto, cortadas, sem tratá-las como tarefas. Com as notas vazias, o campo já aparece; com texto, `e` (Edit) abre o campo. Enter grava. Dentro das notas, use `###` para títulos: um `## ` viraria outra seção do caderno, então ele é gravado como `###`.
 
 ### Atalhos
 
@@ -46,7 +50,8 @@ Com o painel em foco (`/caderno`, ou um clique nele):
 | `b` | | Voltar |
 | `x` | | Marcar ou desmarcar a tarefa |
 | `u` | | Usar a ideia como objetivo |
-| `d` | | Apagar a ideia |
+| `d` | | Apagar a tarefa ou a ideia |
+| `e` | Editar as notas (na aba Notes) | |
 | `y` | | Sim, ao confirmar que apaga |
 
 Enquanto um campo de digitar tem o foco, as letras são texto, não atalhos.

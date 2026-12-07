@@ -7,6 +7,7 @@ import {
   adicionarTarefas,
   apagarIdeia,
   apagarTarefa,
+  definirNotas,
   definirObjetivo,
   detalharIdeia,
   detalharTarefa,
@@ -23,7 +24,7 @@ const PAINEL = 'caderno'
 // fundo transparente: o mesmo do terminal, sem uma faixa de outra cor.
 const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40, backgroundColor: 'transparent' }
 // Os campos de digitar: com um deles em foco, as letras não viram atalhos.
-const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe'])
+const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe', 'notas'])
 const SOM_TIQUE = 'sons/tique.wav'
 const SOM_ACORDE = 'sons/acorde.wav'
 // Movimento: o brilho da tarefa feita, os passos da barra e o pulso do marcador.
@@ -58,6 +59,7 @@ let objetivoAnterior: string | null = null
 let aba: Aba = 'tarefas'
 let feitasEscondidas = true
 let digitando = false
+let editandoNotas = false
 let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
 let aberto: Aberto | null = null
@@ -202,6 +204,7 @@ export function register(on, options) {
     aba = 'tarefas'
     feitasEscondidas = true
     digitando = false
+    editandoNotas = false
     aberto = null
     confirmandoApagar = false
     pararTimers()
@@ -278,6 +281,7 @@ export function register(on, options) {
       brilhando,
       marcadorAceso,
       digitando,
+      editandoNotas,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
@@ -328,6 +332,7 @@ export function register(on, options) {
       trocarAba: (nova) => {
         aba = nova
         aberto = null
+        editandoNotas = false
         $.ui.invalidate('ui.render')
       },
       alternarFeitas: () => {
@@ -336,6 +341,16 @@ export function register(on, options) {
       },
       // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
       focar: focarCampo,
+      // Gravar as notas volta para a leitura; Edit abre o campo com o cursor nele
+      salvarNotas: async (texto) => {
+        editandoNotas = false
+        digitando = false
+        await agir((c) => definirNotas(c, texto))
+      },
+      editarNotas: () => {
+        editandoNotas = true
+        return focarCampo('notas')
+      },
       continuar: () => {
         objetivoAnterior = null
         $.ui.invalidate('ui.render')

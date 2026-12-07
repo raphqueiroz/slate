@@ -83,6 +83,17 @@ export function detalharIdeia(c: Caderno, indice: number, detalhe: string): Cade
   return { ...c, backlog: c.backlog.map((b, i) => (i === indice ? trocarDetalhe(b, detalhe) : b)) }
 }
 
+/** Troca as notas. Um título "## " viraria outra seção do caderno, então desce para "### ". */
+export function definirNotas(c: Caderno, texto: string): Caderno {
+  const notas = texto
+    .replace(/^## /gm, '### ')
+    .split('\n')
+    .map((l) => l.trimEnd())
+    .join('\n')
+    .trim()
+  return { ...c, notas }
+}
+
 export function apagarTarefa(c: Caderno, numero: number): Caderno {
   tarefaExiste(c, numero)
   return { ...c, tarefas: c.tarefas.filter((_, i) => i !== numero - 1) }

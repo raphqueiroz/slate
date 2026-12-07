@@ -14,6 +14,7 @@ const CHEIO: Caderno = {
   historico: [
     { data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8, arquivo: 'caderno/sessoes/2026-12-05-onboarding.md' },
   ],
+  notas: '',
   extras: '',
 }
 
@@ -125,4 +126,23 @@ test('um detalhe de várias linhas vira uma linha "> " para cada uma, e volta ig
   expect(md).toContain('- [ ] a\n  > primeira\n  > segunda\n')
   expect(md).toContain('- b\n  > um\n  > dois\n')
   expect(lerCaderno(md)).toEqual(c)
+})
+
+// --- Notas ---
+
+test('as notas ficam em "## Notas", depois do backlog, como foram escritas, e voltam iguais', () => {
+  const c: Caderno = { ...CADERNO_VAZIO, backlog: [{ texto: 'b' }], notas: 'ideia solta\n\n- um insight\n### um título' }
+  const md = escreverCaderno(c)
+  expect(md).toContain('## Backlog\n- b\n\n## Notas\nideia solta\n\n- um insight\n### um título\n\n## Histórico')
+  expect(lerCaderno(md)).toEqual(c)
+})
+
+test('sem notas, a seção "## Notas" não aparece', () => {
+  expect(escreverCaderno(CADERNO_VAZIO)).not.toContain('## Notas')
+})
+
+test('texto escrito antes da primeira seção vai para as notas', () => {
+  const c = lerCaderno('# Caderno\nminha nota do topo\n\n## Notas\njá estava\n\n## Backlog\n- a\n')
+  expect(c.notas).toBe('já estava\n\nminha nota do topo')
+  expect(c.extras).toBe('')
 })

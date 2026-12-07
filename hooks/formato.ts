@@ -5,6 +5,7 @@ export const CADERNO_VAZIO: Caderno = Object.freeze({
   tarefas: [],
   backlog: [],
   historico: [],
+  notas: '',
   extras: '',
 }) as Caderno
 
@@ -14,7 +15,7 @@ export const MARCADOR: Record<Estado, string> = { pendente: ' ', andamento: '~',
 
 const ESTADO_DO_MARCADOR: Record<string, Estado> = { ' ': 'pendente', '~': 'andamento', x: 'feita', X: 'feita', '!': 'bloqueada' }
 
-const SECAO = { objetivo: 'objetivo', tarefas: 'tarefas', backlog: 'backlog', historico: 'histórico' } as const
+const SECAO = { objetivo: 'objetivo', tarefas: 'tarefas', backlog: 'backlog', notas: 'notas', historico: 'histórico' } as const
 
 /** Normaliza o título de uma seção para comparar: minúsculas, sem acentos. */
 function chave(titulo: string): string {
@@ -121,10 +122,10 @@ export function lerCaderno(md: string): Caderno {
     else if (secoes.length > 0) secoes[secoes.length - 1].linhas.push(linha)
     else if (!/^#\s+Caderno\s*$/i.test(linha.trim())) topo.push(linha)
   }
-  // Texto escrito antes da primeira seção é guardado numa seção "Notas".
+  // Texto escrito antes da primeira seção vai para as notas, depois do que já estava lá.
   if (topo.some((l) => l.trim() !== '')) secoes.push({ titulo: 'Notas', linhas: topo })
 
-  const caderno: Caderno = { objetivo: null, tarefas: [], backlog: [], historico: [], extras: '' }
+  const caderno: Caderno = { objetivo: null, tarefas: [], backlog: [], historico: [], notas: '', extras: '' }
   const extras: string[] = []
   for (const secao of secoes) {
     switch (chave(secao.titulo)) {
@@ -137,6 +138,11 @@ export function lerCaderno(md: string): Caderno {
       case chave(SECAO.backlog):
         caderno.backlog = itens(secao.linhas)
         break
+      case chave(SECAO.notas): {
+        const texto = semFimEmBranco(secao.linhas).join('\n')
+        if (texto) caderno.notas = caderno.notas ? caderno.notas + '\n\n' + texto : texto
+        break
+      }
       case chave(SECAO.historico):
         caderno.historico = lerHistorico(secao.linhas)
         break
@@ -171,6 +177,7 @@ export function escreverCaderno(c: Caderno): string {
     ['## Objetivo', ...escreverObjetivo(c.objetivo)].join('\n'),
     ['## Tarefas', ...lista(c.tarefas.flatMap(linhaTarefa))].join('\n'),
     ['## Backlog', ...lista(c.backlog.flatMap((b) => comDetalhe('- ' + b.texto, b.detalhe)))].join('\n'),
+    ...((c.notas ?? '').trim() ? ['## Notas\n' + c.notas.trim()] : []),
     [
       '## Histórico',
       ...lista(

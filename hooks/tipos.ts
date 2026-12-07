@@ -15,6 +15,8 @@ export type Caderno = {
   tarefas: Tarefa[]
   backlog: Ideia[]
   historico: LinhaHistorico[]
+  /** Um bloco livre de markdown: ideias e insights que ainda não vão para o backlog. */
+  notas: string
   /** Seções `## ` que o mod não conhece, guardadas como estavam. */
   extras: string
 }

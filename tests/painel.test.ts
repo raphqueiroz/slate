@@ -53,7 +53,7 @@ async function abrir(
 const exato = (t: string) => new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$')
 
 /** A aba ativa: a única com o rótulo sublinhado. */
-async function abaAtiva(ui, nomes = ['Planning', 'History']): Promise<string | undefined> {
+async function abaAtiva(ui, nomes = ['Planning', 'Notes', 'History']): Promise<string | undefined> {
   for (const nome of nomes) {
     const t = await ui.find({ type: 'Text', text: exato(nome) })
     if (t?.props.underline) return nome
@@ -789,6 +789,56 @@ test('a tela da ideia mostra "Idea" em laranja e não tem linha de status', asyn
   await ui.press({ key: 'abrir-b-0' })
   expect((await ui.find({ type: 'Text', text: exato('Idea') }))?.props.color).toBe('claude')
   for (const sinal of ['○', '◐', '●', '⊘']) expect(await ui.find({ type: 'Text', text: exato(sinal) })).toBe(undefined)
+})
+
+// --- Notes ---
+
+test('três abas, nesta ordem: Planning, Notes e History', async ($, on) => {
+  const { ui } = await abrir($, on)
+  const ordem = (await ui.findAll({})).map((el) => el.key).filter((k) => k?.startsWith('aba-'))
+  expect(ordem).toEqual(['aba-tarefas', 'aba-notas', 'aba-historico'])
+})
+
+test('Notes vazia: o campo de várias linhas já aparece, e Enter grava em "## Notas"', async ($, on) => {
+  const { d, ui } = await abrir($, on)
+  await ui.press({ key: 'aba-notas' })
+  expect(await abaAtiva(ui)).toBe('Notes')
+  expect((await ui.find({ key: 'notas' }))?.props).toMatchObject({ placeholder: 'Ideas and insights not ready for the backlog…' })
+  expect((await ui.find({ key: 'notas' }))?.props.rows).toBeGreaterThanOrEqual(8)
+  await ui.input({ key: 'notas', text: 'um insight\noutro' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Notas\num insight\noutro\n')
+  // depois de gravar, mostra o texto e o botão de editar
+  expect(await ui.find({ key: 'notas' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('um insight\noutro') })).toBeDefined()
+  expect((await ui.find({ key: 'editar-notas' }))?.props).toMatchObject({ label: 'Edit', hotkey: 'e' })
+})
+
+test('Notes com texto: Edit abre o campo já preenchido', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' } })
+  await ui.press({ key: 'aba-notas' })
+  expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
+  await ui.press({ key: 'editar-notas' })
+  expect((await ui.find({ key: 'notas' }))?.props.value).toBe('lembrar X')
+  // com o campo em foco, as letras são texto
+  expect((await ui.find({ key: 'editar-notas' }))).toBe(undefined)
+})
+
+test('só leitura: Notes mostra o texto, sem campo nem Edit', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'aba-notas' })
+  expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
+  expect(await ui.find({ key: 'notas' })).toBe(undefined)
+  expect(await ui.find({ key: 'editar-notas' })).toBe(undefined)
+})
+
+test('em português, a aba é Notas', PT, async ($, on) => {
+  const { ui } = await abrir($, on)
+  await ui.press({ key: 'aba-notas' })
+  expect(await abaAtiva(ui, ['Planejamento', 'Notas', 'Histórico'])).toBe('Notas')
+  expect((await ui.find({ key: 'notas' }))?.props.placeholder).toBe('Ideias e insights que ainda não vão para o backlog…')
 })
 
 // --- Cores do tema ---

@@ -6,6 +6,7 @@ import {
   adicionarTarefas,
   apagarIdeia,
   apagarTarefa,
+  definirNotas,
   definirObjetivo,
   detalharIdeia,
   detalharTarefa,
@@ -202,4 +203,10 @@ test('fecharSessao leva o detalhe junto quando a tarefa volta ao backlog', () =>
   const { caderno, sessao } = fecharSessao(c, { resumo: 'r', decisoes: [], hoje: '2026-12-07' })
   expect(caderno.backlog).toEqual([{ texto: 'b', detalhe: 'db' }])
   expect(sessao.conteudo).toContain('- [x] a\n  > da\n- [ ] b\n  > db')
+})
+
+test('definirNotas guarda o texto sem os espaços sobrando no fim e protege os títulos "## "', () => {
+  const c = definirNotas(CADERNO_VAZIO, 'a\n## título\n\n\n')
+  expect(c.notas).toBe('a\n### título')
+  expect(definirNotas(c, '   ').notas).toBe('')
 })

@@ -3,7 +3,7 @@
 import { progresso } from './operacoes'
 import type { Caderno, Estado, Idioma } from './tipos'
 
-export type Aba = 'tarefas' | 'historico'
+export type Aba = 'tarefas' | 'notas' | 'historico'
 
 /** O item aberto na tela de detalhes: uma tarefa ou uma ideia, pela posição (de 0). */
 export type Aberto = { tipo: 'tarefa' | 'ideia'; indice: number }
@@ -33,6 +33,8 @@ export type VistaPainel = {
   marcadorAceso: boolean
   /** Um campo de digitar tem o foco: as letras não viram atalhos. */
   digitando: boolean
+  /** A aba Notes está no modo de edição (com o campo aberto). */
+  editandoNotas: boolean
 }
 
 export type AcoesPainel = {
@@ -54,6 +56,8 @@ export type AcoesPainel = {
   pedirApagar(): void
   cancelarApagar(): void
   focar(campo: string): void
+  salvarNotas(texto: string): void
+  editarNotas(): void
 }
 
 type Elementos = { Box; Text; Button; Input }
@@ -67,6 +71,8 @@ const LINHA = 'subtle'
 export const MARGEM = 5
 // O espaço em branco acima de cada seção (Tasks, Backlog), no lugar de uma linha.
 const ESPACO_SECAO = 3
+// A altura do campo das notas, em linhas.
+const LINHAS_NOTAS = 12
 // A altura do campo de detalhe, em linhas.
 const LINHAS_DETALHE = 4
 
@@ -91,7 +97,9 @@ function dataCurta(data: string, idioma: Idioma): string {
 
 const TEXTOS = {
   en: {
-    abas: { tarefas: 'Planning', historico: 'History' },
+    abas: { tarefas: 'Planning', notas: 'Notes', historico: 'History' },
+    notasExemplo: 'Ideas and insights not ready for the backlog…',
+    editar: 'Edit',
     tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
     anterior: (o: string) => `Previous session: "${o}"`,
@@ -130,7 +138,9 @@ const TEXTOS = {
     nao: 'No',
   },
   pt: {
-    abas: { tarefas: 'Planejamento', historico: 'Histórico' },
+    abas: { tarefas: 'Planejamento', notas: 'Notas', historico: 'Histórico' },
+    notasExemplo: 'Ideias e insights que ainda não vão para o backlog…',
+    editar: 'Editar',
     tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
     anterior: (o: string) => `Sessão anterior: "${o}"`,
@@ -170,7 +180,7 @@ const TEXTOS = {
   },
 }
 
-const ABAS: Aba[] = ['tarefas', 'historico']
+const ABAS: Aba[] = ['tarefas', 'notas', 'historico']
 
 const SINAL: Record<Estado, { texto: string; cor: string }> = {
   pendente: { texto: '○', cor: SECUNDARIO },
@@ -220,6 +230,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
   // Um espaço que cresce empurra a linha e os atalhos para o pé do painel
   if (v.aba === 'tarefas') filhos.push(...abaTarefas(), ...backlog(), Box({ flexGrow: 1 }), regua(), rodape())
+  else if (v.aba === 'notas') filhos.push(...abaNotas())
   else filhos.push(...abaHistorico())
 
   return Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
@@ -442,6 +453,24 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     }
     filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 1 }, ...botoes))
     return tela(filhosTela)
+  }
+
+  // Notes: um bloco livre. Lendo, o texto e o Edit; editando (ou vazio), o campo grande.
+  function abaNotas(): unknown[] {
+    const notas = c.notas
+    if (editavel && (v.editandoNotas || !notas)) {
+      return [
+        Box({
+          marginTop: 1,
+          children: [Input({ key: 'notas', placeholder: tx.notasExemplo, value: notas, submitLabel: '', rows: LINHAS_NOTAS, onSubmit: acoes.salvarNotas })],
+        }),
+      ]
+    }
+    const saida: unknown[] = [Box({ marginTop: 1, children: [notas ? t(notas, { wrap: 'wrap' }) : cinza(tx.notasExemplo)] })]
+    if (editavel) {
+      saida.push(linha({ justifyContent: 'flex-end', marginTop: 1 }, Button({ key: 'editar-notas', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarNotas })))
+    }
+    return saida
   }
 
   function abaHistorico(): unknown[] {
