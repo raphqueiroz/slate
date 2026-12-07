@@ -219,3 +219,17 @@ Achado extra: o mod [claude-mdview](https://github.com/xuanji86/claude-mdview) m
 
 - Fluxo completo num projeto de teste: abrir sessão → definir objetivo → aprovar plano e ver as tarefas no painel → anotar durante um turno longo → subagente executando com o modelo visível → `/fechar` → abrir sessão nova e conferir que backlog e histórico chegaram.
 - Testes do mod com o runner da documentação de mods.
+
+## Resultado da Fase 1
+
+**Verificado em 07/12/2026, sem interface (`claude -p`), na pasta `~/claude/caderno-teste`:**
+- `/nota` grava no backlog, e o `.gitignore` ganha `CADERNO.md` e `caderno/`.
+- O Claude usa as ferramentas do caderno: registra o objetivo com data e branch, adiciona tarefas e marca o andamento.
+- `/fechar` funciona: o Claude escreve o resumo, o arquivo `caderno/sessoes/2026-12-07-testar-o-caderno.md` é criado, o histórico ganha uma linha e a tarefa pendente volta ao backlog.
+- Defeito encontrado e corrigido: uma sessão encerrada mantinha a trava por 30 minutos, e a sessão seguinte abria só para leitura. Agora a trava é solta ao fim da sessão (saída, `/clear`, resume, fim de `-p`).
+
+**Pendente, com o Raph numa sessão interativa:**
+- O painel lateral: abrir, definir o objetivo, tarefas e ideias pelos campos.
+- Risco 1: digitar no campo "Ideia" do painel e usar `/nota` enquanto o Claude trabalha.
+- Dois terminais na mesma pasta: o segundo mostra 🔒 só leitura.
+- Sessão nova: o Claude cita o backlog e a última sessão ao perguntar o objetivo.
