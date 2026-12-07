@@ -1,5 +1,6 @@
 {
   "name": "slate",
-  "owner": { "name": "Raph" },
+  "owner": { "name": "Raph Queiroz" },
+  "metadata": { "description": "Slate: a small notebook beside Claude in the terminal, with the session goal, tasks, backlog, notes and history" },
   "plugins": [{ "name": "slate", "source": "./" }]
 }

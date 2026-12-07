@@ -9,7 +9,7 @@ It is made for designers, PMs and anyone who works with Claude Code in the termi
 In Claude Code:
 
 ```
-/plugin marketplace add <github-user>/slate
+/plugin marketplace add raphqueiroz/slate
 /plugin install slate@slate
 ```
 

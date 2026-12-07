@@ -5,6 +5,17 @@
   "author": {
     "name": "Raph"
   },
+  "homepage": "https://github.com/raphqueiroz/slate",
+  "repository": "https://github.com/raphqueiroz/slate",
+  "license": "MIT",
+  "keywords": [
+    "tasks",
+    "planning",
+    "backlog",
+    "notes",
+    "session",
+    "panel"
+  ],
   "userConfig": {
     "version": {
       "type": "boolean",
