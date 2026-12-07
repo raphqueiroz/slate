@@ -11,7 +11,7 @@ function umaLinha(texto: string): string {
 
 function aparar(texto: string): string {
   const t = umaLinha(texto)
-  if (t === '') throw new ErroCaderno('Texto vazio.')
+  if (t === '') throw new ErroCaderno('Empty text.')
   return t
 }
 
@@ -34,13 +34,13 @@ function trocarDetalhe<T extends { detalhe?: string }>(item: T, detalhe: string)
 
 function ideiaExiste(c: Caderno, indice: number): Ideia {
   const item = c.backlog[indice]
-  if (item === undefined) throw new ErroCaderno(`Item ${indice + 1} do backlog não existe.`)
+  if (item === undefined) throw new ErroCaderno(`Backlog item ${indice + 1} does not exist.`)
   return item
 }
 
 function tarefaExiste(c: Caderno, numero: number) {
   if (!Number.isInteger(numero) || numero < 1 || numero > c.tarefas.length) {
-    throw new ErroCaderno(`Tarefa ${numero} não existe (há ${c.tarefas.length}).`)
+    throw new ErroCaderno(`Task ${numero} does not exist (there are ${c.tarefas.length}).`)
   }
 }
 
@@ -64,7 +64,7 @@ export function ehBranchPrincipal(branch: string | undefined): boolean {
 
 export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?: string): Caderno {
   if (c.objetivo) {
-    throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Encerre a sessão com /end antes.`)
+    throw new ErroCaderno(`A goal is already active: "${c.objetivo.texto}". End the session with /end first.`)
   }
   const objetivo = { texto: aparar(texto), inicio: hoje, ...(branch ? { branch } : {}) }
   return { ...c, objetivo }
@@ -76,7 +76,7 @@ export function adicionarTarefas(c: Caderno, textos: string[], detalhes: string[
     .map((t, i) => ({ texto: umaLinha(t), ...detalheDe(detalhes[i]) }))
     .filter((t) => t.texto !== '')
     .map((t) => ({ ...t, estado: 'pendente' }))
-  if (novas.length === 0) throw new ErroCaderno('Texto vazio.')
+  if (novas.length === 0) throw new ErroCaderno('Empty text.')
   return { ...c, tarefas: [...c.tarefas, ...novas] }
 }
 
@@ -126,7 +126,7 @@ export function apagarIdeia(c: Caderno, indice: number): Caderno {
 export function renomearTarefa(c: Caderno, numero: number, texto: string): Caderno {
   tarefaExiste(c, numero)
   const novo = umaLinha(texto)
-  if (!novo) throw new ErroCaderno('Texto vazio.')
+  if (!novo) throw new ErroCaderno('Empty text.')
   return { ...c, tarefas: c.tarefas.map((t, i) => (i === numero - 1 ? { ...t, texto: novo } : t)) }
 }
 
@@ -134,7 +134,7 @@ export function renomearTarefa(c: Caderno, numero: number, texto: string): Cader
 export function renomearIdeia(c: Caderno, indice: number, texto: string): Caderno {
   ideiaExiste(c, indice)
   const novo = umaLinha(texto)
-  if (!novo) throw new ErroCaderno('Texto vazio.')
+  if (!novo) throw new ErroCaderno('Empty text.')
   return { ...c, backlog: c.backlog.map((b, i) => (i === indice ? { ...b, texto: novo } : b)) }
 }
 
@@ -172,7 +172,7 @@ export function fecharSessao(
   d: { resumo: string; decisoes: string[]; hoje: string; commits?: number },
 ): { caderno: Caderno; sessao: { caminho: string; conteudo: string } } {
   const objetivo = c.objetivo
-  if (!objetivo) throw new ErroCaderno('Não há objetivo ativo para fechar.')
+  if (!objetivo) throw new ErroCaderno('No active goal to end.')
   const { feitas, total } = progresso(c)
   const caminho = `slate/sessions/${d.hoje}-${slug(objetivo.texto)}.md`
   const pendentes: Ideia[] = c.tarefas

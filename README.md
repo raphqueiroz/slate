@@ -93,7 +93,7 @@ Este plugin se chamava caderno. Num projeto que só tem o `CADERNO.md`, a primei
 
 ## Idioma
 
-O painel vem em inglês, e o Claude escreve objetivo, tarefas, ideias e resumos em inglês. Para usar o português, mude a opção "Language" para "Português" nas configurações do plugin. O formato do `SLATE.md` é o mesmo nos dois idiomas.
+O painel vem em inglês, e o Claude escreve objetivo, tarefas, ideias e resumos em inglês. Para usar o português, mude a opção "Language" para "Português" nas configurações do plugin. O formato do `SLATE.md` é o mesmo nos dois idiomas. O que só o Claude lê (o contexto de cada mensagem, as respostas das ferramentas e os erros) vem sempre em inglês; a opção diz em que idioma ele escreve no Slate.
 
 ## Detalhes no SLATE.md
 

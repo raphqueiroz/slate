@@ -130,7 +130,7 @@ function texto(v: unknown): string {
 
 function textoProgresso(c: Caderno): string {
   const { feitas, total } = progresso(c)
-  return `Progresso: ${feitas}/${total}.`
+  return `Progress: ${feitas}/${total}.`
 }
 
 export async function tratarFerramenta(io: Io, nome: string, args: Record<string, unknown>, ctx: CtxFerramenta): Promise<string> {
@@ -141,53 +141,53 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
       case 'goal': {
         const branch = await lerBranch(io)
         const c = await alterar(io, ctx, (c) => definirObjetivo(c, texto(args.text), hojeLocal(ctx.agoraMs), branch))
-        const sugestao = ehBranchPrincipal(branch) ? ` Sugestão para o Raph: criar a branch ${nomeDeBranch(c.objetivo?.texto ?? '')} antes de começar (pergunte antes de criar).` : ''
-        return `Objetivo registrado: "${c.objetivo?.texto}".${sugestao}`
+        const sugestao = ehBranchPrincipal(branch) ? ` Suggestion for the user: create the branch ${nomeDeBranch(c.objetivo?.texto ?? '')} before starting (ask before creating it).` : ''
+        return `Goal set: "${c.objetivo?.texto}".${sugestao}`
       }
       case 'tasks_add': {
         const textos = Array.isArray(args.texts) ? args.texts.map(texto) : []
         const n = textos.filter((t) => t.trim() !== '').length
         const detalhes = Array.isArray(args.details) ? args.details.map(texto) : []
         const c = await alterar(io, ctx, (c) => adicionarTarefas(c, textos, detalhes))
-        return `${n} tarefa(s) adicionada(s). ${textoProgresso(c)}`
+        return `${n} task(s) added. ${textoProgresso(c)}`
       }
       case 'task_mark': {
         const numero = Number(args.number)
         const nome = texto(args.state)
         const estado = Object.hasOwn(ESTADOS, nome) ? ESTADOS[nome] : undefined
-        if (!estado) throw new ErroCaderno(`Estado inválido: "${args.state}". Use ${NOMES_ESTADOS.join(', ')}.`)
+        if (!estado) throw new ErroCaderno(`Invalid state: "${args.state}". Use ${NOMES_ESTADOS.join(', ')}.`)
         const c = await alterar(io, ctx, (c) => marcarTarefa(c, numero, estado))
-        return `Tarefa ${numero} → ${nome}. ${textoProgresso(c)}`
+        return `Task ${numero} → ${nome}. ${textoProgresso(c)}`
       }
       case 'backlog_add': {
         const t = texto(args.text).trim()
         const detalhe = args.detail === undefined ? undefined : texto(args.detail)
         await alterar(io, ctx, (c) => adicionarBacklog(c, t, detalhe))
-        return `Guardado no backlog: "${t}".`
+        return `Saved to the backlog: "${t}".`
       }
       case 'backlog_promote': {
         const n = Number(args.number)
         const antes = await carregar(io)
-        if (!antes.objetivo) throw new ErroCaderno('Não há objetivo ativo: defina o objetivo antes de promover uma ideia.')
+        if (!antes.objetivo) throw new ErroCaderno('No active goal: set the goal before promoting an idea.')
         const c = await alterar(io, ctx, (c) => promoverIdeia(c, n - 1))
-        return `Ideia ${n} virou a tarefa ${c.tarefas.length}: "${c.tarefas.at(-1)?.texto}". ${textoProgresso(c)}`
+        return `Idea ${n} became task ${c.tarefas.length}: "${c.tarefas.at(-1)?.texto}". ${textoProgresso(c)}`
       }
       case 'backlog_delete': {
         const n = Number(args.number)
         const ideia = (await carregar(io)).backlog[n - 1]
         await alterar(io, ctx, (c) => apagarIdeia(c, n - 1))
-        return `Ideia ${n} apagada: "${ideia?.texto}".`
+        return `Idea ${n} deleted: "${ideia?.texto}".`
       }
       case 'end': {
         const decisoes = Array.isArray(args.decisions) ? args.decisions.map(texto) : []
         const { caminho, devolvidas } = await fecharEGravar(io, ctx, { resumo: texto(args.summary), decisoes })
-        return `Sessão fechada. Resumo em ${caminho}. ${devolvidas} tarefa(s) voltaram ao backlog.`
+        return `Session ended. Summary in ${caminho}. ${devolvidas} task(s) went back to the backlog.`
       }
       default:
-        return `Erro: ferramenta desconhecida "${nome}".`
+        return `Erro: unknown tool "${nome}".`
     }
   } catch (e) {
-    if (e instanceof ErroCaderno) return 'Erro: ' + e.message
+    if (e instanceof ErroCaderno) return 'Error: ' + e.message
     throw e
   }
 }

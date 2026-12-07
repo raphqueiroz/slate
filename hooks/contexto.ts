@@ -1,4 +1,4 @@
-// O resumo do caderno que vai junto com cada mensagem do Raph para o Claude.
+// O resumo do Slate que vai junto com cada mensagem para o Claude, sempre em inglês.
 import { MARCADOR } from './formato'
 import { ehBranchPrincipal, nomeDeBranch, progresso } from './operacoes'
 import type { Caderno, Idioma } from './tipos'
@@ -10,19 +10,21 @@ const MAX_DETALHE = 80
 const MAX_NOTAS = 300
 
 const SEM_OBJETIVO =
-  'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__slate__goal.'
+  'No active goal. Before starting any work, ask the user what the goal of this session is (they can pick a backlog item) and set it with mcp__slate__goal.'
 const REGRAS =
-  'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add; um passo do plano que já está no backlog vira tarefa com mcp__slate__backlog_promote, e uma ideia que não serve mais sai com mcp__slate__backlog_delete. O Raph encerra a sessão com /end.'
+  'Rules: when a plan is approved, add each step with mcp__slate__tasks_add; mark progress with mcp__slate__task_mark; ideas outside the goal go to the backlog with mcp__slate__backlog_add; a plan step that is already in the backlog becomes a task with mcp__slate__backlog_promote, and an idea that is no longer wanted goes away with mcp__slate__backlog_delete. The user ends the session with /end.'
 
 const FOCO =
-  'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
+  'Focus: compare each request from the user with the goal. Outside it: if it is small, do it and say in one line that it was outside the goal; if it is bigger, stop first and offer to save it to the backlog, include it anyway, or end this session and start another.'
 
+// O que o Claude lê vem sempre em inglês; esta linha diz em que idioma ele escreve no Slate
 const EM_INGLES = 'Write the goal, tasks, backlog ideas and session summaries in English.'
+const EM_PORTUGUES = 'Write the goal, tasks, backlog ideas and session summaries in Portuguese.'
 
 /** Corta um texto longo em `max` caracteres, com reticências. */
 const cortar = (texto: string, max: number) => (texto.length > max ? texto.slice(0, max - 1) + '…' : texto)
 
-const resto = (total: number, max: number) => (total > max ? `… e mais ${total - max}` : '')
+const resto = (total: number, max: number) => (total > max ? `… and ${total - max} more` : '')
 
 /** Itens numa linha só, separados por "•", com o corte no fim. */
 function emLinha(itens: string[], max: number): string {
@@ -33,56 +35,56 @@ function emLinha(itens: string[], max: number): string {
 export function montarContexto(c: Caderno, o: { idioma?: Idioma; branch?: string } = {}): string {
   const linhas = montarLinhas(c, o)
   if (o.idioma === 'en') linhas.push(EM_INGLES)
+  if (o.idioma === 'pt') linhas.push(EM_PORTUGUES)
   return linhas.join('\n')
 }
 
 /** As notas numa linha só, cortadas: o Claude sabe que existem, sem tratá-las como tarefas. */
 function linhaNotas(c: Caderno): string[] {
   if (!c.notas?.trim()) return []
-  return [`Notas do Raph (ideias e insights ainda não prontos; não executar): ${cortar(c.notas.replace(/\s*\n\s*/g, ' / '), MAX_NOTAS)}`]
+  return [`User notes (ideas and insights not ready yet; do not act on them): ${cortar(c.notas.replace(/\s*\n\s*/g, ' / '), MAX_NOTAS)}`]
 }
 
 function montarLinhas(c: Caderno, o: { branch?: string }): string[] {
-  const linhas = ['[Caderno do projeto]']
+  const linhas = ['[Project slate]']
 
   if (!c.objetivo) {
-    if (o.branch) linhas.push(`Branch atual: ${o.branch}`)
+    if (o.branch) linhas.push(`Current branch: ${o.branch}`)
     linhas.push(SEM_OBJETIVO)
     if (c.backlog.length) linhas.push(`Backlog (${c.backlog.length}): ${emLinha(c.backlog.map((b) => b.texto), MAX_BACKLOG)}`)
     if (c.historico.length) {
       const h = c.historico.map((l) => `${l.data} · ${l.objetivo} · ${l.feitas}/${l.total}`)
-      linhas.push(`Últimas sessões: ${emLinha(h, MAX_HISTORICO)}`)
+      linhas.push(`Recent sessions: ${emLinha(h, MAX_HISTORICO)}`)
       const ultimo = c.historico[0].arquivo
-      if (ultimo) linhas.push(`Resumo e decisões da última sessão: ${ultimo} (leia se o Raph quiser continuar dali).`)
+      if (ultimo) linhas.push(`Summary and decisions of the last session: ${ultimo} (read it if the user wants to continue from there).`)
     }
     linhas.push(...linhaNotas(c))
     return linhas
   }
 
   const { inicio, branch, texto } = c.objetivo
-  const desde = [inicio && `desde ${inicio}`, branch && `branch ${branch}`].filter(Boolean).join(', ')
-  linhas.push(`Objetivo da sessão: ${texto}${desde ? ` (${desde})` : ''}`)
+  const desde = [inicio && `since ${inicio}`, branch && `branch ${branch}`].filter(Boolean).join(', ')
+  linhas.push(`Session goal: ${texto}${desde ? ` (${desde})` : ''}`)
   if (o.branch) {
-    linhas.push(`Branch atual: ${o.branch}`)
+    linhas.push(`Current branch: ${o.branch}`)
     // Sair do main para a branch do objetivo é o que se espera, não uma troca a avisar
     if (branch && branch !== o.branch && !ehBranchPrincipal(branch)) {
-      linhas.push(`Atenção: o objetivo começou na branch ${branch}; agora estamos em ${o.branch}.`)
+      linhas.push(`Warning: the goal started on branch ${branch}; we are now on ${o.branch}.`)
     }
-    // Em só leitura a pasta é a mesma da outra sessão: trocar de branch aqui mexeria nela
     if (ehBranchPrincipal(o.branch)) {
       linhas.push(
-        `O objetivo está no ${o.branch}: sugira uma vez ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo ${nomeDeBranch(texto)}); se ele recusar, siga no ${o.branch}.`,
+        `The goal is on ${o.branch}: suggest once that the user create a branch for it before changing files (for example ${nomeDeBranch(texto)}); if they decline, stay on ${o.branch}.`,
       )
     }
   }
   if (c.tarefas.length) {
     const { feitas, total } = progresso(c)
-    linhas.push(`Tarefas ${feitas}/${total}:`)
+    linhas.push(`Tasks ${feitas}/${total}:`)
     c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}${t.detalhe ? ' — ' + cortar(t.detalhe.replace(/\n/g, ' / '), MAX_DETALHE) : ''}`))
     const r = resto(c.tarefas.length, MAX_TAREFAS)
     if (r) linhas.push(r)
   }
-  if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} itens guardados (não executar sem o Raph pedir).`)
+  if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} items saved (do not work on them unless the user asks).`)
   linhas.push(...linhaNotas(c))
   linhas.push(FOCO)
   linhas.push(REGRAS)

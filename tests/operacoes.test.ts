@@ -59,7 +59,7 @@ test('definirObjetivo registra texto, início e branch', () => {
 test('definirObjetivo recusa um segundo objetivo', () => {
   const erro = erroDe(() => definirObjetivo(comObjetivo(), 'outro', '2026-12-07'))
   expect(erro instanceof ErroCaderno).toBe(true)
-  expect(erro?.message).toBe('Já existe um objetivo ativo: "Checkout em 1 passo". Encerre a sessão com /end antes.')
+  expect(erro?.message).toBe('A goal is already active: "Checkout em 1 passo". End the session with /end first.')
 })
 
 test('definirObjetivo recusa texto vazio', () => {
@@ -75,11 +75,11 @@ test('adicionarTarefas apara e ignora vazios', () => {
 })
 
 test('adicionarTarefas recusa lista só com vazios', () => {
-  expect(erroDe(() => adicionarTarefas(comObjetivo(), ['  '])).message).toBe('Texto vazio.')
+  expect(erroDe(() => adicionarTarefas(comObjetivo(), ['  '])).message).toBe('Empty text.')
 })
 
 test('adicionarBacklog recusa texto vazio', () => {
-  expect(erroDe(() => adicionarBacklog(CADERNO_VAZIO, ' '))?.message).toBe('Texto vazio.')
+  expect(erroDe(() => adicionarBacklog(CADERNO_VAZIO, ' '))?.message).toBe('Empty text.')
 })
 
 test('marcarTarefa muda o estado', () => {
@@ -90,7 +90,7 @@ test('marcarTarefa muda o estado', () => {
 
 test('marcarTarefa fora do intervalo', () => {
   const c = adicionarTarefas(comObjetivo(), ['a', 'b', 'c'])
-  expect(erroDe(() => marcarTarefa(c, 9, 'feita'))?.message).toBe('Tarefa 9 não existe (há 3).')
+  expect(erroDe(() => marcarTarefa(c, 9, 'feita'))?.message).toBe('Task 9 does not exist (there are 3).')
   expect(erroDe(() => marcarTarefa(c, 0, 'feita')) instanceof ErroCaderno).toBe(true)
 })
 

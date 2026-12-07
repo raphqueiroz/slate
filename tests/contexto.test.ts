@@ -13,12 +13,12 @@ test('sem objetivo: pede o objetivo e lista backlog e últimas sessões', () => 
     historico: [{ data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8 }],
   }
   const t = montarContexto(c, {})
-  expect(t.split('\n')[0]).toBe('[Caderno do projeto]')
+  expect(t.split('\n')[0]).toBe('[Project slate]')
   expect(t).toContain(
-    'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__slate__goal.',
+    'No active goal. Before starting any work, ask the user what the goal of this session is (they can pick a backlog item) and set it with mcp__slate__goal.',
   )
   expect(t).toContain('Backlog (2): • a • b')
-  expect(t).toContain('Últimas sessões: • 2026-12-05 · onboarding · 5/8')
+  expect(t).toContain('Recent sessions: • 2026-12-05 · onboarding · 5/8')
 })
 
 test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () => {
@@ -26,11 +26,11 @@ test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () =
   c = adicionarTarefas(c, ['a', 'b'])
   c = { ...c, tarefas: [{ texto: 'a', estado: 'feita' }, c.tarefas[1]], backlog: [{ texto: 'x' }] }
   const t = montarContexto(c, {})
-  expect(t).toContain('Objetivo da sessão: checkout (desde 2026-12-07, branch feat/checkout)')
-  expect(t).toContain('Tarefas 1/2:\n1. [x] a\n2. [ ] b')
-  expect(t).toContain('Backlog: 1 itens guardados (não executar sem o Raph pedir).')
+  expect(t).toContain('Session goal: checkout (since 2026-12-07, branch feat/checkout)')
+  expect(t).toContain('Tasks 1/2:\n1. [x] a\n2. [ ] b')
+  expect(t).toContain('Backlog: 1 items saved (do not work on them unless the user asks).')
   expect(t).toContain(
-    'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add; um passo do plano que já está no backlog vira tarefa com mcp__slate__backlog_promote, e uma ideia que não serve mais sai com mcp__slate__backlog_delete. O Raph encerra a sessão com /end.',
+    'Rules: when a plan is approved, add each step with mcp__slate__tasks_add; mark progress with mcp__slate__task_mark; ideas outside the goal go to the backlog with mcp__slate__backlog_add; a plan step that is already in the backlog becomes a task with mcp__slate__backlog_promote, and an idea that is no longer wanted goes away with mcp__slate__backlog_delete. The user ends the session with /end.',
   )
 })
 
@@ -38,11 +38,11 @@ test('listas longas são cortadas', () => {
   const textos = Array.from({ length: 20 }, (_, i) => 't' + (i + 1))
   const c = adicionarTarefas(definirObjetivo(CADERNO_VAZIO, 'x', '2026-12-07'), textos)
   const t = montarContexto(c, {})
-  expect(t).toContain('Tarefas 0/20:')
-  expect(t).toContain('15. [ ] t15\n… e mais 5')
+  expect(t).toContain('Tasks 0/20:')
+  expect(t).toContain('15. [ ] t15\n… and 5 more')
   expect(t).not.toContain('t16')
   const b = montarContexto(comBacklog(CADERNO_VAZIO, Array.from({ length: 12 }, (_, i) => 'b' + i)), {})
-  expect(b).toContain('• b9 … e mais 2')
+  expect(b).toContain('• b9 … and 2 more')
 })
 
 test('cada mensagem leva o caderno no contexto, sem perder o que já havia', async ($, on) => {
@@ -59,7 +59,7 @@ test('cada mensagem leva o caderno no contexto, sem perder o que já havia', asy
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const r = await $.prompt.submit({ text: 'oi', context: ['antes'] })
   expect(r.context[0]).toBe('antes')
-  expect(r.context[1].startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
+  expect(r.context[1].startsWith('[Project slate]\nSession goal: checkout')).toBe(true)
 })
 
 test('sem objetivo: aponta o resumo da última sessão', () => {
@@ -68,7 +68,7 @@ test('sem objetivo: aponta o resumo da última sessão', () => {
     historico: [{ data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8, arquivo: 'caderno/sessoes/2026-12-05-onboarding.md' }],
   }
   expect(montarContexto(c, {})).toContain(
-    'Resumo e decisões da última sessão: caderno/sessoes/2026-12-05-onboarding.md (leia se o Raph quiser continuar dali).',
+    'Summary and decisions of the last session: caderno/sessoes/2026-12-05-onboarding.md (read it if the user wants to continue from there).',
   )
 })
 
@@ -83,8 +83,18 @@ test('em inglês: pede ao Claude que escreva o caderno em inglês, na última li
   expect(montarContexto(c, { idioma: 'en' }).split('\n').at(-1)).toBe(EM_INGLES)
 })
 
-test('em português: não pede inglês', () => {
-  expect(montarContexto(CADERNO_VAZIO, { idioma: 'pt' })).not.toContain('English')
+test('em português: pede o Slate escrito em português, e não em inglês', () => {
+  const t = montarContexto(CADERNO_VAZIO, { idioma: 'pt' })
+  expect(t).not.toContain('English')
+  expect(t.split('\n').at(-1)).toBe('Write the goal, tasks, backlog ideas and session summaries in Portuguese.')
+})
+
+test('o que o Claude lê vem em inglês e não cita o Raph', () => {
+  let c = definirObjetivo(CADERNO_VAZIO, 'checkout', '2026-12-07', 'main')
+  c = { ...adicionarTarefas(c, ['a']), backlog: [{ texto: 'x' }], notas: 'n' }
+  for (const t of [montarContexto(c, { branch: 'main' }), montarContexto({ ...CADERNO_VAZIO, backlog: [{ texto: 'x' }], historico: [{ data: '2026-12-05', objetivo: 'o', feitas: 1, total: 1, arquivo: 'a.md' }] }, {})]) {
+    expect(/Raph|ção|ões|não|sessão/.test(t)).toBe(false)
+  }
 })
 
 async function mensagem($, on) {
@@ -143,35 +153,35 @@ test('as notas vão para o contexto numa linha só, cortadas se forem longas, co
   const notas = 'um\ndois ' + 'x'.repeat(400)
   for (const objetivo of [null, { texto: 'o', inicio: '' }]) {
     const t = montarContexto({ ...CADERNO_VAZIO, objetivo, notas }, {})
-    const linha = t.split('\n').find((l) => l.startsWith('Notas do Raph'))
+    const linha = t.split('\n').find((l) => l.startsWith('User notes'))
     expect(linha).toBeDefined()
     expect(linha).toContain('um / dois x')
     expect(linha?.endsWith('…')).toBe(true)
   }
-  expect(montarContexto(CADERNO_VAZIO, {})).not.toContain('Notas do Raph')
+  expect(montarContexto(CADERNO_VAZIO, {})).not.toContain('User notes')
 })
 
 // --- Branch atual e foco ---
 
 const NO_MAIN: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07', branch: 'main' } }
-const FOCO = 'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
+const FOCO = 'Focus: compare each request from the user with the goal. Outside it: if it is small, do it and say in one line that it was outside the goal; if it is bigger, stop first and offer to save it to the backlog, include it anyway, or end this session and start another.'
 
 test('com objetivo: branch atual, aviso de troca e regra de foco antes das regras', () => {
   const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07', branch: 'feat/a' } }
   const t = montarContexto(c, { branch: 'feat/x' }).split('\n')
-  expect(t[1]).toBe('Objetivo da sessão: checkout (desde 2026-12-07, branch feat/a)')
-  expect(t[2]).toBe('Branch atual: feat/x')
-  expect(t[3]).toBe('Atenção: o objetivo começou na branch feat/a; agora estamos em feat/x.')
+  expect(t[1]).toBe('Session goal: checkout (since 2026-12-07, branch feat/a)')
+  expect(t[2]).toBe('Current branch: feat/x')
+  expect(t[3]).toBe('Warning: the goal started on branch feat/a; we are now on feat/x.')
   const foco = t.indexOf(FOCO)
   expect(foco).toBeGreaterThan(3)
-  expect(foco).toBe(t.findIndex((l) => l.startsWith('Regras:')) - 1)
+  expect(foco).toBe(t.findIndex((l) => l.startsWith('Rules:')) - 1)
 })
 
 test('objetivo no main: sugere criar a branch, com o nome, e não avisa troca', () => {
   const t = montarContexto(NO_MAIN, { branch: 'main' })
-  expect(t).toContain('Branch atual: main')
+  expect(t).toContain('Current branch: main')
   expect(t).toContain(
-    'O objetivo está no main: sugira uma vez ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo feat/checkout); se ele recusar, siga no main.',
+    'The goal is on main: suggest once that the user create a branch for it before changing files (for example feat/checkout); if they decline, stay on main.',
   )
   expect(t).not.toContain('Atenção: o objetivo começou')
 })
@@ -187,13 +197,13 @@ test('sem branch (fora do git ou HEAD destacado): nenhuma linha de branch, mas o
 test('objetivo sem branch guardada: só a branch atual, sem aviso de troca', () => {
   const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07' } }
   const t = montarContexto(c, { branch: 'feat/x' })
-  expect(t).toContain('Branch atual: feat/x')
+  expect(t).toContain('Current branch: feat/x')
   expect(t).not.toContain('Atenção: o objetivo começou')
 })
 
 test('sem objetivo: só a branch atual, sem foco', () => {
   const t = montarContexto(CADERNO_VAZIO, { branch: 'feat/x' }).split('\n')
-  expect(t[1]).toBe('Branch atual: feat/x')
+  expect(t[1]).toBe('Current branch: feat/x')
   expect(t.join('\n')).not.toContain('Foco:')
 })
 
@@ -213,18 +223,18 @@ async function mensagem($, on, g: Parameters<typeof git>[1]) {
 }
 
 test('cada mensagem lê a branch atual do git', async ($, on) => {
-  expect(await mensagem($, on, { branch: 'feat/y' })).toContain('\nBranch atual: feat/y\n')
+  expect(await mensagem($, on, { branch: 'feat/y' })).toContain('\nCurrent branch: feat/y\n')
 })
 
 test('git ausente: a mensagem segue com o contexto, sem linha de branch', async ($, on) => {
   const t = await mensagem($, on, { ausente: true })
-  expect(t.startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
+  expect(t.startsWith('[Project slate]\nSession goal: checkout')).toBe(true)
   expect(t).not.toContain('Branch atual')
 })
 
 test('objetivo começado no main e agora na branch sugerida: sem aviso de troca', () => {
   const t = montarContexto(NO_MAIN, { branch: 'feat/checkout' })
-  expect(t).toContain('Branch atual: feat/checkout')
+  expect(t).toContain('Current branch: feat/checkout')
   expect(t).not.toContain('Atenção: o objetivo começou')
 })
 

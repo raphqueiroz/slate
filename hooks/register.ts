@@ -215,7 +215,7 @@ function chaveObjetivo(c: Caderno): string | null {
   return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
 }
 
-const RESUMO_SEM_FECHAR = 'Fechada sem resumo (a sessão terminou sem /end).'
+const RESUMO_SEM_FECHAR = 'Ended without a summary (the session ended without /end).'
 
 /** O Io do armazenamento, feito a partir do $ deste hook. */
 function criarIo($): Io {
@@ -571,7 +571,7 @@ export function register(on, options) {
     const tx = TEXTOS_COMANDOS[idioma]
     if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'backlog_add', { text: e.args }, await criarCtx($))
-    return toast($, r.startsWith('Erro: ') ? r.slice(6) : tx.ideiaGuardada)
+    return toast($, r.startsWith('Error: ') ? r.slice(6) : tx.ideiaGuardada)
   })
 
   on('command.run', { command: 'note' }, async ($, e) => {
@@ -591,7 +591,7 @@ export function register(on, options) {
     const tx = TEXTOS_COMANDOS[idioma]
     if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'tasks_add', { texts: [e.args] }, await criarCtx($))
-    return toast($, r.startsWith('Erro: ') ? r.slice(6) : tx.tarefaAdicionada)
+    return toast($, r.startsWith('Error: ') ? r.slice(6) : tx.tarefaAdicionada)
   })
 
   on('command.run', { command: 'goal' }, async ($, e) => {
@@ -599,7 +599,7 @@ export function register(on, options) {
     if (!e.args.trim()) return toast($, tx.semTexto)
     const io = criarIo($)
     const r = await tratarFerramenta(io, 'goal', { text: e.args }, await criarCtx($))
-    if (r.startsWith('Erro: ')) return toast($, r.slice(6))
+    if (r.startsWith('Error: ')) return toast($, r.slice(6))
     // A resposta é para a pessoa: no idioma dela, com a dica da branch quando está no main
     const objetivo = (await carregar(io)).objetivo?.texto ?? e.args.trim()
     const branch = await lerBranch(io)
