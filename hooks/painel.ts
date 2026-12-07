@@ -89,6 +89,7 @@ const TEXTOS = {
     fecharAnterior: 'Close and start another',
     objetivo: 'What is the goal of this session?',
     semObjetivo: 'No active goal',
+    rotuloObjetivo: 'Goal:',
     desde: (d: string) => 'since ' + d,
     nadaPorFazer: 'Nothing to do yet',
     mostrarFeitas: (n: number) => `Show done (${n})`,
@@ -122,6 +123,7 @@ const TEXTOS = {
     fecharAnterior: 'Fechar e começar outro',
     objetivo: 'Qual é o objetivo desta sessão?',
     semObjetivo: 'Nenhum objetivo ativo',
+    rotuloObjetivo: 'Objetivo:',
     desde: (d: string) => 'desde ' + d,
     nadaPorFazer: 'Nada por fazer ainda',
     mostrarFeitas: (n: number) => `Mostrar feitas (${n})`,
@@ -196,12 +198,12 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   if (somenteLeitura) filhos.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
   if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), regua(), rodape())
-  else filhos.push(regua(), ...abaHistorico())
+  else filhos.push(...abaHistorico())
 
   return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhos })
 
   function abaTarefas(): unknown[] {
-    const saida: unknown[] = [regua()]
+    const saida: unknown[] = []
 
     if (editavel && v.perguntarContinuar && c.objetivo) {
       saida.push(
@@ -228,7 +230,9 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
     const o = c.objetivo
     const detalhe = [o.branch, o.inicio ? tx.desde(dataCurta(o.inicio, idioma)) : ''].filter(Boolean).join(' · ')
-    const cabeca: unknown[] = [t(o.texto, { wrap: 'wrap' })]
+    const cabeca: unknown[] = [
+      linha({ columnGap: 1 }, t(tx.rotuloObjetivo, { color: DESTAQUE }), Box({ flexShrink: 1, children: [t(o.texto, { wrap: 'wrap' })] })),
+    ]
     if (detalhe) cabeca.push(cinza(detalhe))
     if (total === 0) cabeca.push(cinza(tx.nadaPorFazer))
     else {

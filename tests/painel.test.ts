@@ -560,6 +560,30 @@ test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.m
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('pelo CEP\nantes do pagamento')
 })
 
+test('o objetivo vem depois de "Goal:" na cor da aba ativa', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\ncheckout\n' } })
+  const rotulo = await ui.find({ type: 'Text', text: exato('Goal:') })
+  expect(rotulo?.props.color).toBe('claude')
+  const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(textos[textos.indexOf('Goal:') + 1]).toBe('checkout')
+})
+
+test('em português, o rótulo do objetivo é "Objetivo:"', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\ncheckout\n' } })
+  expect((await ui.find({ type: 'Text', text: exato('Objetivo:') }))?.props.color).toBe('claude')
+})
+
+test('não há linha logo abaixo das abas, nem em Tasks nem em History', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  const depoisDasAbas = async () => {
+    const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+    return textos[textos.indexOf('History') + 1] ?? ''
+  }
+  expect((await depoisDasAbas()).startsWith('─')).toBe(false)
+  await ui.press({ key: 'aba-historico' })
+  expect((await depoisDasAbas()).startsWith('─')).toBe(false)
+})
+
 // --- Cores do tema ---
 
 test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, on) => {
