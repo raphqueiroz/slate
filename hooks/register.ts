@@ -102,7 +102,7 @@ let idioma: Idioma = 'en'
 let objetivoAnterior: string | null = null
 // O que o painel mostra: só a vista, nada disso vai para o CADERNO.md.
 let aba: Aba = 'tarefas'
-let feitasEscondidas = true
+let feitasEscondidas = false
 let digitando = false
 // O campo que deve receber o foco de volta depois do próximo desenho. O motor guarda a
 // posição do anel de foco, não o elemento: uma tarefa nova entra antes do campo New task e
@@ -275,7 +275,7 @@ export function register(on, options) {
     ultimo = await carregar(io)
     objetivoAnterior = chaveObjetivo(ultimo)
     aba = 'tarefas'
-    feitasEscondidas = true
+    feitasEscondidas = false
     digitando = false
     editandoNotas = false
     editandoDetalhe = false

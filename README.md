@@ -31,7 +31,7 @@ O painel tem três abas: **Planning** (objetivo, tarefas e backlog), **Notes** e
 
 O cabeçalho mostra o objetivo, a branch, a data de início e há quanto tempo esta sessão começou. Numa segunda linha, só quando há algo, aparecem os arquivos com alterações não commitadas, os commits feitos desde o início do objetivo e as tarefas bloqueadas, em vermelho. O git é lido no máximo a cada 5 segundos, a cada minuto e no fim de cada turno.
 
-Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas ficam escondidas por padrão ("Show done" mostra), e a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor continua no mesmo campo para a próxima. Quando o painel pega o teclado, o cursor começa em New task (ou no campo do objetivo, se não houver objetivo).
+Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas aparecem por padrão, riscadas e em cinza; "Hide done" (tecla `h`) as esconde, e com elas escondidas a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor continua no mesmo campo para a próxima. Quando o painel pega o teclado, o cursor começa em New task (ou no campo do objetivo, se não houver objetivo).
 
 Tocar numa tarefa ou ideia abre a tela dela: Back no topo e, no rodapé, as ações. Rename troca o título; Edit abre o detalhe; numa tarefa, Mark done; numa ideia, Promote leva a ideia para as tarefas desta sessão, com o detalhe, e a tira do backlog (sem objetivo ativo, a ideia oferece "use as goal" no lugar). Delete apaga, sempre com uma pergunta antes.
 

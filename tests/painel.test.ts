@@ -202,20 +202,20 @@ test('com objetivo: adicionar tarefa e marcar e desmarcar', async ($, on) => {
   expect(ler(d, 'SLATE.md')).toContain('- [ ] a')
 })
 
-test('as feitas começam escondidas; Show done mostra e Hide done esconde de novo', async ($, on) => {
+test('as feitas começam à mostra; Hide done esconde e Show done mostra de novo', async ($, on) => {
   const { ui } = await abrir($, on, {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [x] c\n' },
   })
   await ui.press({ key: 'continuar' })
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Show done (2)')
-  expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: exato('c') })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
-  await ui.press({ key: 'feitas' })
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Hide done')
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('c') })).toBeDefined()
   await ui.press({ key: 'feitas' })
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Show done (2)')
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+  await ui.press({ key: 'feitas' })
+  expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
 })
 
 test('sem tarefas feitas, não há botão de esconder', async ($, on) => {
@@ -228,6 +228,8 @@ test('as tarefas guardam o número que as ferramentas usam', async ($, on) => {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' },
   })
   await ui.press({ key: 'continuar' })
+  // com as feitas escondidas, a tarefa 2 continua sendo a 2
+  await ui.press({ key: 'feitas' })
   expect(await ui.find({ key: 't-1' })).toBe(undefined)
   expect(await ui.find({ key: 't-2' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('2.') })).toBeDefined()
@@ -358,9 +360,9 @@ test('em português: cartão, feitas, pergunta e histórico', PT, async ($, on) 
   expect((await ui.find({ key: 'fechar-anterior' }))?.text).toBe('Fechar e começar outro')
   await ui.press({ key: 'continuar' })
   expect(await ui.find({ type: 'Text', text: /desde 05\/12$/ })).toBeDefined()
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Mostrar feitas (1)')
-  await ui.press({ key: 'feitas' })
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
+  await ui.press({ key: 'feitas' })
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Mostrar feitas (1)')
   await ui.press({ key: 'aba-historico' })
   expect(await ui.find({ type: 'Text', text: exato(' 1/2 · 05/12') })).toBeDefined()
 })
@@ -378,7 +380,6 @@ const COM_DETALHES =
 test('na lista aparece só o nome, com › para abrir', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
-  await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('frete') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Calcular pelo CEP.' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: 'Testar o coral.' })).toBe(undefined)
@@ -434,7 +435,6 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
 test('tarefa sem detalhe: só o campo vazio, sem Edit', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
-  await ui.press({ key: 'feitas' })
   await ui.press({ key: 'abrir-t-2' })
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('')
   expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBe(undefined)
@@ -520,8 +520,8 @@ test('o painel tem margem de 5 colunas dos dois lados', async ($, on) => {
 test('Hide done fica em cinza, alinhado à direita', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
   const botao = await ui.find({ key: 'feitas' })
-  expect(botao?.props).toMatchObject({ label: 'Show done (1)', hotkey: 'h' })
-  expect((await ui.find({ type: 'Text', text: exato('Show done (1)') }))?.props.color).toBe('inactive')
+  expect(botao?.props).toMatchObject({ label: 'Hide done', hotkey: 'h' })
+  expect((await ui.find({ type: 'Text', text: exato('Hide done') }))?.props.color).toBe('inactive')
 })
 
 test('o campo New task e o Hide done ficam na mesma linha, um em cada ponta', async ($, on) => {
@@ -1023,7 +1023,6 @@ test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, 
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [~] b\n- [x] c\n- [!] d\n' },
   })
   await ui.press({ key: 'continuar' })
-  await ui.press({ key: 'feitas' })
   const cor = async (sinal: string) => (await ui.find({ type: 'Text', text: exato(sinal) }))?.props.color
   expect(await cor('○')).toBe('inactive')
   expect(await cor('◐')).toBe('claude')
@@ -1097,6 +1096,7 @@ test('a tarefa recém-feita brilha por um segundo, à vista mesmo com as feitas 
   const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 't-1' })
+  await ui.press({ key: 'feitas' })
   expect((await ui.find({ type: 'Text', text: exato('a') }))?.props.color).toBe('claude')
   await relogio.advance(1000)
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
@@ -1105,7 +1105,6 @@ test('a tarefa recém-feita brilha por um segundo, à vista mesmo com as feitas 
 test('com as feitas à mostra, a recém-feita fica riscada e cinza depois do brilho', async ($, on) => {
   const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] z\n- [ ] a\n' } })
   await ui.press({ key: 'continuar' })
-  await ui.press({ key: 'feitas' })
   await ui.press({ key: 't-2' })
   await relogio.advance(1000)
   const depois = await ui.find({ type: 'Text', text: exato('a') })
