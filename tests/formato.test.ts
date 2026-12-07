@@ -107,10 +107,22 @@ test('ida e volta preserva os detalhes', () => {
   expect(lerCaderno(escreverCaderno(COM_DETALHES))).toEqual(COM_DETALHES)
 })
 
-test('edição à mão: várias linhas "> " formam um detalhe só', () => {
+test('várias linhas "> " formam um detalhe só, uma linha cada', () => {
   const c = lerCaderno('## Tarefas\n- [ ] a\n  > primeira\n  > segunda\n- [ ] b\n')
   expect(c.tarefas).toEqual([
-    { texto: 'a', estado: 'pendente', detalhe: 'primeira segunda' },
+    { texto: 'a', estado: 'pendente', detalhe: 'primeira\nsegunda' },
     { texto: 'b', estado: 'pendente' },
   ])
+})
+
+test('um detalhe de várias linhas vira uma linha "> " para cada uma, e volta igual', () => {
+  const c: Caderno = {
+    ...CADERNO_VAZIO,
+    tarefas: [{ texto: 'a', estado: 'pendente', detalhe: 'primeira\nsegunda' }],
+    backlog: [{ texto: 'b', detalhe: 'um\ndois' }],
+  }
+  const md = escreverCaderno(c)
+  expect(md).toContain('- [ ] a\n  > primeira\n  > segunda\n')
+  expect(md).toContain('- b\n  > um\n  > dois\n')
+  expect(lerCaderno(md)).toEqual(c)
 })

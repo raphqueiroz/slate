@@ -134,3 +134,12 @@ test('o detalhe de cada tarefa aparece depois de um travessão, cortado se for l
   expect(t).toContain('2. [ ] b — ' + 'x'.repeat(79) + '…\n')
   expect(t).toContain('3. [ ] c\n')
 })
+
+test('um detalhe de várias linhas aparece numa linha só no contexto', () => {
+  const c: Caderno = {
+    ...CADERNO_VAZIO,
+    objetivo: { texto: 'o', inicio: '' },
+    tarefas: [{ texto: 'a', estado: 'pendente', detalhe: 'um\ndois' }],
+  }
+  expect(montarContexto(c, { somenteLeitura: false })).toContain('1. [ ] a — um / dois\n')
+})

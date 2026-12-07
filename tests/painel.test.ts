@@ -549,12 +549,15 @@ test('só leitura: o Hide done fica sozinho, à direita', async ($, on) => {
   expect(todos[i - 1]?.props.justifyContent).toBe('flex-end')
 })
 
-test('uma quebra de linha digitada no detalhe vira espaço no CADERNO.md', async ($, on) => {
+test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.md', async ($, on) => {
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] frete\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'abrir-t-1' })
   await ui.input({ key: 'detalhe', text: 'pelo CEP\nantes do pagamento' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > pelo CEP antes do pagamento\n')
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > pelo CEP\n  > antes do pagamento\n')
+  // a tela do item mostra as duas linhas, e o campo volta com elas para editar
+  expect(await ui.find({ type: 'Text', text: exato('pelo CEP\nantes do pagamento') })).toBeDefined()
+  expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('pelo CEP\nantes do pagamento')
 })
 
 // --- Cores do tema ---

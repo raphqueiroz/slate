@@ -16,8 +16,13 @@ function aparar(texto: string): string {
 }
 
 /** O detalhe numa linha só; vazio não vira detalhe. */
+/** Um detalhe limpo: guarda as quebras de linha, tira as linhas vazias e os espaços sobrando. */
 function detalheDe(texto?: string): { detalhe?: string } {
-  const d = umaLinha(texto ?? '')
+  const d = (texto ?? '')
+    .split('\n')
+    .map(umaLinha)
+    .filter((l) => l !== '')
+    .join('\n')
   return d ? { detalhe: d } : {}
 }
 

@@ -151,7 +151,7 @@ test('adicionarTarefas aceita um detalhe para cada tarefa, na mesma ordem', () =
   expect(c.tarefas).toEqual([
     { texto: 'a', estado: 'pendente', detalhe: 'da' },
     { texto: 'b', estado: 'pendente' },
-    { texto: 'c', estado: 'pendente', detalhe: 'dc mais' },
+    { texto: 'c', estado: 'pendente', detalhe: 'dc\nmais' },
   ])
 })
 
@@ -167,6 +167,12 @@ test('detalharTarefa troca o detalhe, e texto vazio tira', () => {
   c = detalharTarefa(c, 1, ' ')
   expect(c.tarefas[0]).toEqual({ texto: 'a', estado: 'pendente' })
   expect(erroDe(() => detalharTarefa(c, 2, 'x')) instanceof ErroCaderno).toBe(true)
+})
+
+test('detalharTarefa guarda as quebras de linha e tira as linhas vazias e os espaços sobrando', () => {
+  let c = adicionarTarefas(comObjetivo(), ['a'])
+  c = detalharTarefa(c, 1, '  primeira   linha \n\n segunda\n')
+  expect(c.tarefas[0]?.detalhe).toBe('primeira linha\nsegunda')
 })
 
 test('detalharIdeia troca o detalhe, e texto vazio tira', () => {

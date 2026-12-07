@@ -54,7 +54,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   if (c.tarefas.length) {
     const { feitas, total } = progresso(c)
     linhas.push(`Tarefas ${feitas}/${total}:`)
-    c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}${t.detalhe ? ' — ' + cortar(t.detalhe, MAX_DETALHE) : ''}`))
+    c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}${t.detalhe ? ' — ' + cortar(t.detalhe.replace(/\n/g, ' / '), MAX_DETALHE) : ''}`))
     const r = resto(c.tarefas.length, MAX_TAREFAS)
     if (r) linhas.push(r)
   }

@@ -76,12 +76,13 @@ O painel vem em inglês, e o Claude escreve objetivo, tarefas, ideias e resumos 
 
 ## Detalhes no CADERNO.md
 
-O detalhe de uma tarefa ou ideia fica numa linha `> ` logo abaixo do item:
+O detalhe de uma tarefa ou ideia fica logo abaixo do item, uma linha `> ` para cada linha dele:
 
 ```markdown
 ## Tarefas
 - [ ] show shipping
   > Calculate from ZIP before checkout.
+  > Free above $100.
 ```
 
 Cadernos sem detalhes continuam funcionando como antes.
