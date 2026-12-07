@@ -1,0 +1,5 @@
+{
+  "name": "caderno",
+  "owner": { "name": "Raph" },
+  "plugins": [{ "name": "caderno", "source": "./" }]
+}
