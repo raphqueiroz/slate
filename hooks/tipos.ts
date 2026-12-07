@@ -15,3 +15,6 @@ export type Caderno = {
   /** Seções `## ` que o mod não conhece, guardadas como estavam. */
   extras: string
 }
+
+/** O idioma do painel e do que o Claude escreve no caderno. */
+export type Idioma = 'en' | 'pt'

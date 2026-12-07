@@ -3,7 +3,7 @@ import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
 import { ErroCaderno, adicionarBacklog, adicionarTarefas, definirObjetivo, marcarTarefa, usarBacklogComoObjetivo } from './operacoes'
 import { type Aba, desenharPainel } from './painel'
-import type { Caderno } from './tipos'
+import type { Caderno, Idioma } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
 const PAINEL = 'caderno'
@@ -24,11 +24,12 @@ const SEM_TEXTO = 'Escreva o texto depois do comando, por exemplo /nota cor do h
 // Estado desta sessão. A fonte da verdade é o CADERNO.md, relido a cada mudança.
 let somenteLeitura = false
 let versionar = false
+let idioma: Idioma = 'en'
 // O objetivo que ficou aberto de uma sessão anterior: o painel pergunta o que fazer
 // com ele, enquanto ele continuar sendo o objetivo do caderno.
 let objetivoAnterior: string | null = null
 // O que o painel mostra: só a vista, nada disso vai para o CADERNO.md.
-let aba: Aba = 'sessao'
+let aba: Aba = 'tarefas'
 let feitasEscondidas = false
 let recolhido = false
 
@@ -83,12 +84,13 @@ function toast($, texto: string) {
 
 export function register(on, options) {
   versionar = options?.versionar === true
+  idioma = options?.idioma === 'Português' ? 'pt' : 'en'
 
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
     objetivoAnterior = chaveObjetivo(await carregar(io))
-    aba = 'sessao'
+    aba = 'tarefas'
     feitasEscondidas = false
     recolhido = false
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
@@ -129,6 +131,7 @@ export function register(on, options) {
       caderno,
       somenteLeitura,
       perguntarContinuar: objetivoAnterior !== null && objetivoAnterior === chaveObjetivo(caderno),
+      idioma,
       aba,
       feitasEscondidas,
       recolhido,
@@ -136,10 +139,7 @@ export function register(on, options) {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
       adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
-      usarBacklog: async (i) => {
-        aba = 'sessao'
-        await agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch))
-      },
+      usarBacklog: (i) => agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch)),
       alternarTarefa: (n) =>
         agir((c) => marcarTarefa(c, n, c.tarefas[n - 1]?.estado === 'feita' ? 'pendente' : 'feita')),
       trocarAba: (nova) => {
@@ -215,7 +215,7 @@ export function register(on, options) {
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
     await revisarTrava($)
-    const texto = montarContexto(await carregar(io), { somenteLeitura })
+    const texto = montarContexto(await carregar(io), { somenteLeitura, idioma })
     return next({ ...e, context: [...(e.context ?? []), texto] })
   })
 

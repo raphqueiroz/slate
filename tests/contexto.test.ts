@@ -76,3 +76,42 @@ test('sem objetivo: aponta o resumo da última sessão', () => {
     'Resumo e decisões da última sessão: caderno/sessoes/2026-12-05-onboarding.md (leia se o Raph quiser continuar dali).',
   )
 })
+
+// --- Idioma do que o Claude escreve ---
+
+export const EM_INGLES = 'Write the goal, tasks, backlog ideas and session summaries in English.'
+
+test('em inglês: pede ao Claude que escreva o caderno em inglês, na última linha', () => {
+  const com = montarContexto(CADERNO_VAZIO, { somenteLeitura: false, idioma: 'en' })
+  expect(com.split('\n').at(-1)).toBe(EM_INGLES)
+  const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'x', inicio: '' } }
+  expect(montarContexto(c, { somenteLeitura: false, idioma: 'en' }).split('\n').at(-1)).toBe(EM_INGLES)
+})
+
+test('em português: não pede inglês', () => {
+  expect(montarContexto(CADERNO_VAZIO, { somenteLeitura: false, idioma: 'pt' })).not.toContain('English')
+})
+
+async function mensagem($, on) {
+  disco(on, { 'CADERNO.md': '## Objetivo\ncheckout\n' })
+  store(on)
+  sessao(on)
+  git(on)
+  mock.clock(on, { now: 1000 })
+  on('tool.register', () => ({ value: undefined }))
+  on('command.register', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('prompt.submit', ($, e) => ({ text: e.text, context: e.context }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  const r = await $.prompt.submit({ text: 'oi' })
+  return r.context.join('\n')
+}
+
+test('por padrão, cada mensagem pede o caderno em inglês', async ($, on) => {
+  expect(await mensagem($, on)).toContain(EM_INGLES)
+})
+
+test('com a opção Português, a mensagem não pede inglês', { options: { idioma: 'Português' } }, async ($, on) => {
+  expect(await mensagem($, on)).not.toContain('English')
+})

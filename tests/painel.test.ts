@@ -20,7 +20,8 @@ const PANE = {
   },
 } as const
 
-const SO_LEITURA = 'Aberto em outra sessão — só leitura'
+const SO_LEITURA = 'Open in another session — read only'
+const PT = { options: { idioma: 'Português' } }
 
 async function abrir($, on, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown> } = {}) {
   const d = disco(on, o.arquivos)
@@ -41,8 +42,8 @@ async function abrir($, on, o: { arquivos?: Record<string, string>; kv?: Record<
 const exato = (t: string) => new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$')
 
 /** A aba ativa: a única com o rótulo sublinhado. */
-async function abaAtiva(ui): Promise<string | undefined> {
-  for (const nome of ['Sessão', 'Backlog', 'Histórico']) {
+async function abaAtiva(ui, nomes = ['Tasks', 'History']): Promise<string | undefined> {
+  for (const nome of nomes) {
     const t = await ui.find({ type: 'Text', text: exato(nome) })
     if (t?.props.underline) return nome
   }
@@ -51,43 +52,41 @@ async function abaAtiva(ui): Promise<string | undefined> {
 
 // --- Abas ---
 
-test('abre na aba Sessão, com as três abas e a seta de recolher', async ($, on) => {
+test('abre na aba Tasks, com duas abas e a seta de recolher', async ($, on) => {
   const { ui } = await abrir($, on)
-  expect(await ui.find({ key: 'aba-sessao' })).toBeDefined()
-  expect(await ui.find({ key: 'aba-backlog' })).toBeDefined()
+  expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
   expect(await ui.find({ key: 'aba-historico' })).toBeDefined()
+  expect(await ui.find({ key: 'aba-backlog' })).toBe(undefined)
+  expect(await ui.find({ key: 'aba-sessao' })).toBe(undefined)
   expect((await ui.find({ key: 'recolher' }))?.text).toBe('▾')
-  expect(await abaAtiva(ui)).toBe('Sessão')
+  expect(await abaAtiva(ui)).toBe('Tasks')
 })
 
-test('a aba ativa tem o sublinhado laranja e as outras ficam apagadas', async ($, on) => {
+test('a aba ativa tem o sublinhado laranja e a outra fica apagada', async ($, on) => {
   const { ui } = await abrir($, on)
-  const ativa = await ui.find({ type: 'Text', text: exato('Sessão') })
+  const ativa = await ui.find({ type: 'Text', text: exato('Tasks') })
   expect(ativa?.props).toMatchObject({ bold: true, underline: true, color: '#e8825a' })
-  const outra = await ui.find({ type: 'Text', text: exato('Backlog') })
+  const outra = await ui.find({ type: 'Text', text: exato('History') })
   expect(outra?.props.dimColor).toBe(true)
   expect(outra?.props.underline).toBeFalsy()
 })
 
 test('trocar de aba mostra o conteúdo daquela aba', async ($, on) => {
   const { ui } = await abrir($, on)
-  await ui.press({ key: 'aba-backlog' })
-  expect(await abaAtiva(ui)).toBe('Backlog')
-  expect(await ui.find({ key: 'nova-ideia' })).toBeDefined()
-  expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
   await ui.press({ key: 'aba-historico' })
-  expect(await abaAtiva(ui)).toBe('Histórico')
+  expect(await abaAtiva(ui)).toBe('History')
+  expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
   expect(await ui.find({ key: 'nova-ideia' })).toBe(undefined)
-  await ui.press({ key: 'aba-sessao' })
-  expect(await abaAtiva(ui)).toBe('Sessão')
+  await ui.press({ key: 'aba-tarefas' })
+  expect(await abaAtiva(ui)).toBe('Tasks')
   expect(await ui.find({ key: 'objetivo' })).toBeDefined()
 })
 
-test('o link "Sessões anteriores" abre a aba Histórico', async ($, on) => {
+test('o link "Past sessions" abre a aba History', async ($, on) => {
   const { ui } = await abrir($, on)
-  expect((await ui.find({ key: 'sessoes-anteriores' }))?.text).toBe('Sessões anteriores')
+  expect((await ui.find({ key: 'sessoes-anteriores' }))?.text).toBe('Past sessions')
   await ui.press({ key: 'sessoes-anteriores' })
-  expect(await abaAtiva(ui)).toBe('Histórico')
+  expect(await abaAtiva(ui)).toBe('History')
 })
 
 test('o desenho não usa emojis em nenhuma aba', async ($, on) => {
@@ -99,19 +98,19 @@ test('o desenho não usa emojis em nenhuma aba', async ($, on) => {
     kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
   })
   const emoji = /\p{Extended_Pictographic}/u
-  for (const aba of ['aba-sessao', 'aba-backlog', 'aba-historico']) {
+  for (const aba of ['aba-tarefas', 'aba-historico']) {
     await ui.press({ key: aba })
     const textos = [...(await ui.findAll({ type: 'Text' })), ...(await ui.findAll({ type: 'Button' }))]
     for (const t of textos) expect(emoji.test(t.text)).toBe(false)
   }
 })
 
-// --- Sessão ---
+// --- Tasks: objetivo e tarefas ---
 
 test('sem objetivo: o campo fica numa caixa arredondada, com + e um exemplo', async ($, on) => {
   const { ui } = await abrir($, on)
   const campo = await ui.find({ key: 'objetivo' })
-  expect(campo?.props).toMatchObject({ label: '+', placeholder: 'Qual é o objetivo desta sessão?' })
+  expect(campo?.props).toMatchObject({ label: '+', placeholder: 'What is the goal of this session?' })
   const caixa = (await ui.findAll({ type: 'Box' })).find((b) => b.props.borderStyle === 'round')
   expect(caixa?.props.borderColor).toBe('#7a7fd0')
 })
@@ -122,17 +121,17 @@ test('sem objetivo: definir o objetivo mostra o cartão com branch, data e nada 
   expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncheckout')
   const titulo = await ui.find({ type: 'Text', text: exato('checkout') })
   expect(titulo?.props.bold).toBe(true)
-  expect(await ui.find({ type: 'Text', text: exato('feat/x · desde 07/12') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Nada por fazer ainda') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('feat/x · since Dec 7') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Nothing to do yet') })).toBeDefined()
   expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
-  expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ label: '+', placeholder: 'Nova tarefa…' })
+  expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ label: '+', placeholder: 'New task…' })
 })
 
 test('o objetivo fica num cartão de borda arredondada', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
   await ui.press({ key: 'continuar' })
   const cartoes = (await ui.findAll({ type: 'Box' })).filter((b) => b.props.borderStyle === 'round')
-  expect(cartoes.length).toBe(2) // o cartão do objetivo e a caixa da nova tarefa
+  expect(cartoes.length).toBe(3) // o cartão do objetivo, a caixa da nova tarefa e a da nova ideia
 })
 
 test('a barra de progresso mostra feitas e total', async ($, on) => {
@@ -142,7 +141,7 @@ test('a barra de progresso mostra feitas e total', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('─'.repeat(10)) })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato(' 1/2') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Nada por fazer ainda') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('Nothing to do yet') })).toBe(undefined)
 })
 
 test('com objetivo: adicionar tarefa e marcar e desmarcar', async ($, on) => {
@@ -163,13 +162,13 @@ test('esconder e mostrar as tarefas feitas', async ($, on) => {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [x] c\n' },
   })
   await ui.press({ key: 'continuar' })
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Hide done')
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
   await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('c') })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Mostrar feitas (2)')
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Show done (2)')
   await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
 })
@@ -192,7 +191,9 @@ test('as tarefas guardam o número que as ferramentas usam', async ($, on) => {
 
 test('objetivo aberto de antes: continuar esconde a pergunta', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nantigo\n' } })
-  expect(await ui.find({ type: 'Text', text: 'Sessão anterior: "antigo"' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Previous session: "antigo"' })).toBeDefined()
+  expect((await ui.find({ key: 'continuar' }))?.text).toBe('Continue')
+  expect((await ui.find({ key: 'fechar-anterior' }))?.text).toBe('Close and start another')
   await ui.press({ key: 'continuar' })
   expect(await ui.find({ key: 'continuar' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('antigo') })).toBeDefined()
@@ -222,49 +223,58 @@ test('a pergunta da sessão anterior some quando o objetivo muda por outro camin
   expect(await ui2.find({ key: 'fechar-anterior' })).toBe(undefined)
 })
 
-// --- Backlog ---
+// --- Tasks: backlog na mesma aba ---
+
+test('o backlog fica na aba Tasks, abaixo das tarefas', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- b\n- c\n' } })
+  await ui.press({ key: 'continuar' })
+  expect(await ui.find({ type: 'Text', text: exato('Backlog (2)') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+  expect(await ui.find({ key: 'nova-ideia' })).toBeDefined()
+  const ordem = (await ui.findAll({})).map((el) => el.key ?? el.text)
+  expect(ordem.indexOf('nova-tarefa')).toBeLessThan(ordem.indexOf('Backlog (2)'))
+  expect(ordem.indexOf('Backlog (2)')).toBeLessThan(ordem.indexOf('nova-ideia'))
+  expect(ordem.indexOf('nova-ideia')).toBeLessThan(ordem.indexOf('sessoes-anteriores'))
+})
 
 test('backlog vazio: mensagem amigável e o campo de nova ideia', async ($, on) => {
   const { ui } = await abrir($, on)
-  await ui.press({ key: 'aba-backlog' })
-  expect(await ui.find({ type: 'Text', text: exato('Nenhuma ideia guardada') })).toBeDefined()
-  expect((await ui.find({ key: 'nova-ideia' }))?.props).toMatchObject({ label: '+', placeholder: 'Nova ideia…' })
+  expect(await ui.find({ type: 'Text', text: exato('Backlog') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('No ideas saved yet') })).toBeDefined()
+  expect((await ui.find({ key: 'nova-ideia' }))?.props).toMatchObject({ label: '+', placeholder: 'New idea…' })
 })
 
 test('guardar uma ideia no backlog', async ($, on) => {
   const { d, ui } = await abrir($, on)
-  await ui.press({ key: 'aba-backlog' })
   await ui.input({ key: 'nova-ideia', text: 'cor' })
   expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor')
   expect(await ui.find({ type: 'Text', text: exato('cor') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Nenhuma ideia guardada') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('Backlog (1)') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('No ideas saved yet') })).toBe(undefined)
 })
 
-test('sem objetivo: um item do backlog vira o objetivo e o painel volta à Sessão', async ($, on) => {
+test('sem objetivo: um item do backlog vira o objetivo', async ($, on) => {
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- a\n- b\n' } })
-  await ui.press({ key: 'aba-backlog' })
-  expect((await ui.find({ key: 'b-1' }))?.text).toBe('usar como objetivo')
+  expect((await ui.find({ key: 'b-1' }))?.text).toBe('use as goal')
   await ui.press({ key: 'b-1' })
   const md = ler(d, 'CADERNO.md') as string
   expect(md).toContain('## Objetivo\nb')
   expect(md).toContain('## Backlog\n- a\n')
-  expect(await abaAtiva(ui)).toBe('Sessão')
-  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: exato('b') }))?.props.bold).toBe(true)
 })
 
-test('com objetivo: os itens do backlog não oferecem "usar como objetivo"', async ($, on) => {
+test('com objetivo: os itens do backlog não oferecem "use as goal"', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Backlog\n- a\n' } })
-  await ui.press({ key: 'aba-backlog' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
   expect(await ui.find({ key: 'b-0' })).toBe(undefined)
 })
 
-// --- Histórico ---
+// --- History ---
 
 test('histórico vazio: mensagem amigável', async ($, on) => {
   const { ui } = await abrir($, on)
   await ui.press({ key: 'aba-historico' })
-  expect(await ui.find({ type: 'Text', text: exato('Nenhuma sessão fechada ainda') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('No closed sessions yet') })).toBeDefined()
 })
 
 test('histórico: cada sessão com objetivo, data e progresso, todas elas', async ($, on) => {
@@ -272,9 +282,9 @@ test('histórico: cada sessão com objetivo, data e progresso, todas elas', asyn
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Histórico\n' + linhas.map((l) => '- ' + l).join('\n') + '\n' } })
   await ui.press({ key: 'aba-historico' })
   expect(await ui.find({ type: 'Text', text: exato('onboarding') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('05/12 · 5/8') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Dec 5 · 5/8') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('d') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Nenhuma sessão fechada ainda') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('No closed sessions yet') })).toBe(undefined)
 })
 
 // --- Recolher ---
@@ -282,12 +292,12 @@ test('histórico: cada sessão com objetivo, data e progresso, todas elas', asyn
 test('a seta recolhe o painel numa linha, e tocar nela abre de novo', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' } })
   await ui.press({ key: 'recolher' })
-  expect(await ui.find({ key: 'aba-sessao' })).toBe(undefined)
+  expect(await ui.find({ key: 'aba-tarefas' })).toBe(undefined)
   expect(await ui.find({ key: 't-1' })).toBe(undefined)
   expect((await ui.find({ key: 'expandir' }))?.text).toBe('▸ Caderno 1/2')
   await ui.press({ key: 'expandir' })
   expect(await ui.find({ key: 'expandir' })).toBe(undefined)
-  expect(await ui.find({ key: 'aba-sessao' })).toBeDefined()
+  expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
 })
 
 // --- Só leitura ---
@@ -303,22 +313,64 @@ test('só leitura: aviso e nenhum controle de alteração em nenhuma aba', async
     for (const key of ['t-1', 't-2', 'b-0', 'continuar', 'fechar-anterior']) expect(await ui.find({ key })).toBe(undefined)
   }
   await semAlterar()
-  // as tarefas aparecem, só sem botão
+  // tarefas e backlog aparecem, só sem botão
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('c') })).toBeDefined()
   // mostrar e esconder feitas só muda a vista, e continua valendo
   await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
-  await ui.press({ key: 'aba-backlog' })
-  await semAlterar()
-  expect(await ui.find({ type: 'Text', text: exato('c') })).toBeDefined()
   await ui.press({ key: 'aba-historico' })
   await semAlterar()
 })
 
 test('só leitura sem objetivo: diz que não há objetivo e não oferece o campo', async ($, on) => {
   const { ui } = await abrir($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
-  expect(await ui.find({ type: 'Text', text: exato('Nenhum objetivo ativo') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('No active goal') })).toBeDefined()
   expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
+})
+
+// --- Português, pela opção Idioma ---
+
+test('em português: abas, campos e mensagens vazias', PT, async ($, on) => {
+  const { ui } = await abrir($, on)
+  expect(await abaAtiva(ui, ['Tarefas', 'Histórico'])).toBe('Tarefas')
+  expect((await ui.find({ key: 'objetivo' }))?.props.placeholder).toBe('Qual é o objetivo desta sessão?')
+  expect(await ui.find({ type: 'Text', text: exato('Nenhuma ideia guardada') })).toBeDefined()
+  expect((await ui.find({ key: 'nova-ideia' }))?.props.placeholder).toBe('Nova ideia…')
+  expect((await ui.find({ key: 'sessoes-anteriores' }))?.text).toBe('Sessões anteriores')
+  await ui.press({ key: 'aba-historico' })
+  expect(await abaAtiva(ui, ['Tarefas', 'Histórico'])).toBe('Histórico')
+  expect(await ui.find({ type: 'Text', text: exato('Nenhuma sessão fechada ainda') })).toBeDefined()
+})
+
+test('em português: cartão, feitas, pergunta e histórico', PT, async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: {
+      'CADERNO.md':
+        '## Objetivo\nx\n<!-- inicio: 2026-12-05 -->\n<!-- branch: main -->\n\n## Tarefas\n- [x] a\n\n## Backlog\n- b\n\n## Histórico\n- 2026-12-05 · f · 1/2\n',
+    },
+  })
+  expect(await ui.find({ type: 'Text', text: 'Sessão anterior: "x"' })).toBeDefined()
+  expect((await ui.find({ key: 'continuar' }))?.text).toBe('Continuar')
+  expect((await ui.find({ key: 'fechar-anterior' }))?.text).toBe('Fechar e começar outro')
+  await ui.press({ key: 'continuar' })
+  expect(await ui.find({ type: 'Text', text: /desde 05\/12$/ })).toBeDefined()
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
+  await ui.press({ key: 'feitas' })
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Mostrar feitas (1)')
+  await ui.press({ key: 'aba-historico' })
+  expect(await ui.find({ type: 'Text', text: exato('05/12 · 1/2') })).toBeDefined()
+})
+
+test('em português: só leitura e sem objetivo', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
+  expect(await ui.find({ type: 'Text', text: exato('Aberto em outra sessão — só leitura') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Nenhum objetivo ativo') })).toBeDefined()
+})
+
+test('em português: um item do backlog oferece "usar como objetivo"', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- a\n' } })
+  expect((await ui.find({ key: 'b-0' }))?.text).toBe('usar como objetivo')
 })
 
 // --- Outros mods ---

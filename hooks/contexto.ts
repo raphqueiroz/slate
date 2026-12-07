@@ -1,7 +1,7 @@
 // O resumo do caderno que vai junto com cada mensagem do Raph para o Claude.
 import { MARCADOR } from './formato'
 import { progresso } from './operacoes'
-import type { Caderno } from './tipos'
+import type { Caderno, Idioma } from './tipos'
 
 const MAX_TAREFAS = 15
 const MAX_BACKLOG = 10
@@ -13,6 +13,8 @@ const SEM_OBJETIVO =
 const REGRAS =
   'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.'
 
+const EM_INGLES = 'Write the goal, tasks, backlog ideas and session summaries in English.'
+
 const resto = (total: number, max: number) => (total > max ? `… e mais ${total - max}` : '')
 
 /** Itens numa linha só, separados por "•", com o corte no fim. */
@@ -20,7 +22,13 @@ function emLinha(itens: string[], max: number): string {
   return [...itens.slice(0, max).map((i) => '• ' + i), resto(itens.length, max)].filter(Boolean).join(' ')
 }
 
-export function montarContexto(c: Caderno, o: { somenteLeitura: boolean }): string {
+export function montarContexto(c: Caderno, o: { somenteLeitura: boolean; idioma?: Idioma }): string {
+  const linhas = montarLinhas(c, o)
+  if (o.idioma === 'en') linhas.push(EM_INGLES)
+  return linhas.join('\n')
+}
+
+function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   const linhas = ['[Caderno do projeto]']
   if (o.somenteLeitura) linhas.push(SO_LEITURA)
 
@@ -33,7 +41,7 @@ export function montarContexto(c: Caderno, o: { somenteLeitura: boolean }): stri
       const ultimo = c.historico[0].arquivo
       if (ultimo) linhas.push(`Resumo e decisões da última sessão: ${ultimo} (leia se o Raph quiser continuar dali).`)
     }
-    return linhas.join('\n')
+    return linhas
   }
 
   const { inicio, branch, texto } = c.objetivo
@@ -48,5 +56,5 @@ export function montarContexto(c: Caderno, o: { somenteLeitura: boolean }): stri
   }
   if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} itens guardados (não executar sem o Raph pedir).`)
   linhas.push(REGRAS)
-  return linhas.join('\n')
+  return linhas
 }

@@ -17,9 +17,9 @@ O painel precisa da tela cheia do Claude Code. Ele abre sozinho ao lado da conve
 
 ## Como usar
 
-1. **Abra a sessão.** O Claude pergunta o objetivo. Escreva no campo "Objetivo" do painel, use `/objetivo <texto>`, ou escolha um item do backlog com "usar como objetivo".
+1. **Abra a sessão.** O Claude pergunta o objetivo. Escreva no campo de objetivo do painel, use `/objetivo <texto>`, ou escolha um item do backlog com "use as goal".
 2. **Aprove um plano.** O Claude registra cada passo como tarefa e marca o andamento.
-3. **Anote sem interromper.** Use `/nota <ideia>` para o backlog e `/tarefa <texto>` para uma tarefa nova. Os dois funcionam enquanto o Claude trabalha. Os campos "Tarefa" e "Ideia" do painel fazem o mesmo.
+3. **Anote sem interromper.** Use `/nota <ideia>` para o backlog e `/tarefa <texto>` para uma tarefa nova. Os dois funcionam enquanto o Claude trabalha. Os campos "New task…" e "New idea…" do painel fazem o mesmo.
 4. **Feche a sessão** com `/fechar`. O Claude escreve um resumo e as decisões, e as tarefas não concluídas voltam ao backlog.
 
 Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
@@ -40,6 +40,10 @@ Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
 - `caderno/sessoes/AAAA-MM-DD-<objetivo>.md`: o resumo de cada sessão fechada.
 
 Por padrão, os dois ficam fora do git: o caderno acrescenta `CADERNO.md` e `caderno/` ao `.gitignore`. Para versionar, ligue a opção "Versionar o caderno" nas configurações do plugin.
+
+## Idioma
+
+O painel vem em inglês, e o Claude escreve objetivo, tarefas, ideias e resumos em inglês. Para voltar ao português, mude a opção "Idioma" para "Português" nas configurações do plugin. O formato do `CADERNO.md` é o mesmo nos dois idiomas.
 
 ## Dois terminais no mesmo projeto
 

@@ -2,13 +2,25 @@
   "name": "caderno",
   "version": "0.1.0",
   "description": "Caderno do projeto num painel lateral: objetivo da sessão, tarefas, backlog e histórico",
-  "author": { "name": "Raph" },
+  "author": {
+    "name": "Raph"
+  },
   "userConfig": {
     "versionar": {
       "type": "boolean",
       "title": "Versionar o caderno",
       "description": "Versionar o caderno no git",
       "default": false
+    },
+    "idioma": {
+      "type": "string",
+      "title": "Idioma",
+      "description": "Idioma do painel e do que o Claude escreve no caderno",
+      "options": [
+        "English",
+        "Português"
+      ],
+      "default": "English"
     }
   }
 }
