@@ -7,6 +7,7 @@ import {
   apagarIdeia,
   apagarTarefa,
   ehBranchPrincipal,
+  promoverIdeia,
   nomeDeBranch,
   definirNotas,
   definirObjetivo,
@@ -227,4 +228,12 @@ test('ehBranchPrincipal: só main e master', () => {
   expect(ehBranchPrincipal('master')).toBe(true)
   expect(ehBranchPrincipal('feat/x')).toBe(false)
   expect(ehBranchPrincipal(undefined)).toBe(false)
+})
+
+test('promoverIdeia vira tarefa pendente com o detalhe, e sai do backlog', () => {
+  const c = adicionarBacklog(adicionarBacklog(comObjetivo(), 'a', 'det'), 'b')
+  const p = promoverIdeia(c, 0)
+  expect(p.tarefas.at(-1)).toEqual({ texto: 'a', detalhe: 'det', estado: 'pendente' })
+  expect(p.backlog.map((b) => b.texto)).toEqual(['b'])
+  expect(erroDe(() => promoverIdeia(c, 5)) instanceof ErroCaderno).toBe(true)
 })

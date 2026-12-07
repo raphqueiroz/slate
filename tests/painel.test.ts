@@ -831,7 +831,7 @@ test('a tela da tarefa: tipo em laranja, nome, status com o sinal, Details e as 
   const todos = await ui.findAll({})
   const marcar = todos.findIndex((el) => el.key === 'marcar')
   const espaco = todos.findIndex((el) => el.type === 'Box' && el.props.flexGrow === 1)
-  expect(espaco).toBeGreaterThan(todos.findIndex((el) => el.key === 'editar-detalhe'))
+  expect(espaco).toBeGreaterThan(todos.findIndex((el) => el.type === 'Text' && el.text === 'pelo CEP'))
   expect(espaco).toBeLessThan(marcar)
   expect(todos[marcar - 1]?.props.justifyContent).toBe('flex-end')
   expect((await ui.findAll({ type: 'Box' }))[0]?.props.minHeight).toBe(30)
@@ -948,6 +948,47 @@ test('New task e New idea começam com ">" na cor dos atalhos, no lugar do "+"',
     expect(seta?.text).toBe('>')
     expect(seta?.props.color).toBe('suggestion')
   }
+})
+
+// --- Ações no rodapé da tela do item, e Promote ---
+
+test('Edit fica no rodapé da tela do item, junto das outras ações; Back continua no topo', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  const todos = await ui.findAll({})
+  const regua = todos.findIndex((el) => el.type === 'Text' && el.text?.startsWith('─'))
+  const editar = todos.findIndex((el) => el.key === 'editar-detalhe')
+  expect(todos.findIndex((el) => el.key === 'voltar')).toBeLessThan(regua)
+  expect(editar).toBeGreaterThan(regua)
+  expect(editar).toBeLessThan(todos.findIndex((el) => el.key === 'marcar'))
+})
+
+test('Promote leva a ideia para as tarefas, com o detalhe, e volta à lista', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- cor\n  > Testar o coral.\n- outra\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'promover' }))?.props).toMatchObject({ label: 'Promote', hotkey: 'p' })
+  expect(await ui.find({ key: 'usar' })).toBe(undefined)
+  await ui.press({ key: 'promover' })
+  const md = ler(d, 'CADERNO.md')
+  expect(md).toContain('## Tarefas\n- [ ] a\n- [ ] cor\n  > Testar o coral.\n')
+  expect(md).toContain('## Backlog\n- outra\n')
+  expect(await ui.find({ key: 'voltar' })).toBe(undefined)
+  expect(await ui.find({ key: 'abrir-t-2' })).toBeDefined()
+})
+
+test('sem objetivo, a ideia oferece use as goal e não Promote; tarefas nunca têm Promote', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect(await ui.find({ key: 'promover' })).toBe(undefined)
+  expect(await ui.find({ key: 'usar' })).toBeDefined()
+})
+
+test('em português, Promote é Promover', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'promover' }))?.props.label).toBe('Promover')
 })
 
 // --- Cores do tema ---

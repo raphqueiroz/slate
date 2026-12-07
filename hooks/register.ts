@@ -7,6 +7,7 @@ import {
   adicionarTarefas,
   apagarIdeia,
   apagarTarefa,
+  promoverIdeia,
   definirNotas,
   definirObjetivo,
   detalharIdeia,
@@ -321,6 +322,10 @@ export function register(on, options) {
       adicionarIdeia: (t) => {
         digitando = true
         void comTexto((c, x) => adicionarBacklog(c, x))(t)
+      },
+      promoverIdeia: (i) => {
+        aberto = null
+        return agir((c) => promoverIdeia(c, i))
       },
       usarBacklog: (i) => {
         aberto = null

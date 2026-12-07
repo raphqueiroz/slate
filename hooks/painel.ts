@@ -61,6 +61,7 @@ export type AcoesPainel = {
   detalharIdeia(indice: number, texto: string): void
   apagarIdeia(indice: number): void
   apagarTarefa(numero: number): void
+  promoverIdeia(indice: number): void
   pedirApagar(): void
   cancelarApagar(): void
   focar(campo: string): void
@@ -111,6 +112,7 @@ const TEXTOS = {
     abas: { tarefas: 'Planning', notas: 'Notes', historico: 'History' },
     notasExemplo: 'Ideas and insights not ready for the backlog…',
     editar: 'Edit',
+    promover: 'Promote',
     tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
     anterior: (o: string) => `Previous session: "${o}"`,
@@ -152,6 +154,7 @@ const TEXTOS = {
     abas: { tarefas: 'Planejamento', notas: 'Notas', historico: 'Histórico' },
     notasExemplo: 'Ideias e insights que ainda não vão para o backlog…',
     editar: 'Editar',
+    promover: 'Promover',
     tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
     anterior: (o: string) => `Sessão anterior: "${o}"`,
@@ -451,7 +454,6 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (item.detalhe && !v.editandoDetalhe) {
       filhosTela.push(
         t(item.detalhe, { wrap: 'wrap' }),
-        linha({ justifyContent: 'flex-end' }, Button({ key: 'editar-detalhe', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarDetalhe })),
       )
     } else {
       const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
@@ -461,6 +463,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     filhosTela.push(Box({ flexGrow: 1 }), regua())
 
     const botoes: unknown[] = []
+    // Edit abre o campo do detalhe; sem detalhe, ou já editando, o campo está à vista
+    if (item.detalhe && !v.editandoDetalhe) {
+      botoes.push(Button({ key: 'editar-detalhe', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarDetalhe }))
+    }
     if (ehTarefa) {
       botoes.push(
         Button({
@@ -471,7 +477,9 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
           onPress: () => acoes.alternarTarefa(numero),
         }),
       )
-    } else if (!c.objetivo) {
+    } else if (c.objetivo) {
+      botoes.push(Button({ key: 'promover', label: tx.promover, plain: true, ...tecla('p'), onPress: () => acoes.promoverIdeia(item.indice) }))
+    } else {
       botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, ...tecla('u'), onPress: () => acoes.usarBacklog(item.indice) }))
     }
     // Apagar vale para tarefas e ideias, sempre com uma pergunta antes

@@ -122,6 +122,13 @@ export function apagarIdeia(c: Caderno, indice: number): Caderno {
   return { ...c, backlog: c.backlog.filter((_, i) => i !== indice) }
 }
 
+/** A ideia vira uma tarefa pendente desta sessão, com o detalhe, e sai do backlog. */
+export function promoverIdeia(c: Caderno, indice: number): Caderno {
+  const item = ideiaExiste(c, indice)
+  const comTarefa = adicionarTarefas(c, [item.texto], [item.detalhe ?? ''])
+  return { ...comTarefa, backlog: c.backlog.filter((_, i) => i !== indice) }
+}
+
 export function usarBacklogComoObjetivo(c: Caderno, indice: number, hoje: string, branch?: string): Caderno {
   const item = ideiaExiste(c, indice)
   const comObjetivo = definirObjetivo(c, item.texto, hoje, branch)
