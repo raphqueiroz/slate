@@ -30,6 +30,8 @@ export function montarContexto(c: Caderno, o: { somenteLeitura: boolean }): stri
     if (c.historico.length) {
       const h = c.historico.map((l) => `${l.data} · ${l.objetivo} · ${l.feitas}/${l.total}`)
       linhas.push(`Últimas sessões: ${emLinha(h, MAX_HISTORICO)}`)
+      const ultimo = c.historico[0].arquivo
+      if (ultimo) linhas.push(`Resumo e decisões da última sessão: ${ultimo} (leia se o Raph quiser continuar dali).`)
     }
     return linhas.join('\n')
   }

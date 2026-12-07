@@ -10,7 +10,7 @@ async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Recor
   const kv = store(on, o.kv)
   sessao(on)
   git(on, { branch: 'feat/checkout' })
-  mock.clock(on, { now: HOJE_MS })
+  const relogio = mock.clock(on, { now: HOJE_MS })
   const registradas: string[] = []
   on('tool.register', ($, e) => {
     registradas.push(e.name)
@@ -20,8 +20,9 @@ async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Recor
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', () => ({ cwd: '/work' }))
   on('session.end', () => ({ sessionId: 'eu' }))
+  on('tool.call', () => ({ result: 'ok' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
-  return { d, kv, registradas }
+  return { d, kv, registradas, relogio }
 }
 
 const chamar = async ($, nome: string, args: Record<string, unknown> = {}) =>
@@ -112,4 +113,19 @@ test('sessão só leitura passa a escrever quando a dona solta a trava', async (
   expect(await chamar($, 'backlog_adicionar', { texto: 'y' })).toBe('Guardado no backlog: "y".')
   expect(ler(d, 'CADERNO.md')).toContain('- y')
   expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
+})
+
+test('outra sessão assumiu a trava: esta passa a só leitura', async ($, on) => {
+  const { kv } = await iniciar($, on)
+  kv.set('trava:/work', { sessao: 'outra', em: HOJE_MS })
+  expect(await chamar($, 'backlog_adicionar', { texto: 'x' })).toBe(
+    'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
+  )
+})
+
+test('qualquer ferramenta usada num turno longo renova a trava', async ($, on) => {
+  const { kv, relogio } = await iniciar($, on)
+  await relogio.advance(20 * MIN)
+  expect((await $.tool.call({ tool: 'Bash', command: 'ls' })).result).toBe('ok')
+  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS + 20 * MIN })
 })

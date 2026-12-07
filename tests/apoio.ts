@@ -66,11 +66,12 @@ export function ioFalso(o: {
   arquivos?: Record<string, string>
   store?: Record<string, unknown>
   sessao?: string
-  git?: { repo?: boolean; ausente?: boolean; branch?: string }
+  cwd?: string
+  git?: { repo?: boolean; ausente?: boolean; branch?: string; raiz?: string }
 } = {}) {
   const arquivos: Disco = new Map(Object.entries(o.arquivos ?? {}))
   const kv = new Map<string, unknown>(Object.entries(o.store ?? {}))
-  const g = { repo: true, ausente: false, branch: '', ...(o.git ?? {}) }
+  const g = { repo: true, ausente: false, branch: '', raiz: '/work', ...(o.git ?? {}) }
   const io = {
     existe: async (p: string) => achar(arquivos, p) !== undefined,
     ler: async (p: string) => {
@@ -87,7 +88,7 @@ export function ioFalso(o: {
       const ok = (stdout: string) => ({ exitCode: 0, stdout, stderr: '' })
       if (!g.repo) return { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' }
       if (args === 'git rev-parse --is-inside-work-tree') return ok('true\n')
-      if (args === 'git rev-parse --show-toplevel') return ok('/work\n')
+      if (args === 'git rev-parse --show-toplevel') return ok(g.raiz + '\n')
       if (args === 'git branch --show-current') return ok(g.branch + '\n')
       return { exitCode: 1, stdout: '', stderr: 'desconhecido' }
     },
@@ -96,7 +97,7 @@ export function ioFalso(o: {
       kv.set(k, v)
     },
     sessaoId: async () => o.sessao ?? 'eu',
-    cwd: async () => '/work',
+    cwd: async () => o.cwd ?? '/work',
   }
   return { io, arquivos, kv }
 }

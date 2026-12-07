@@ -19,7 +19,6 @@ export type Io = {
 }
 
 export const CAMINHO = 'CADERNO.md'
-const LINHAS_GITIGNORE = ['CADERNO.md', 'caderno/']
 const TRAVA_EXPIRA_MS = 30 * 60 * 1000
 
 /** A data AAAA-MM-DD no fuso local da máquina. */
@@ -48,10 +47,15 @@ async function garantirGitignore(io: Io): Promise<void> {
   if ((await rodarGit(io, ['rev-parse', '--is-inside-work-tree'])) !== 'true') return
   const raiz = await rodarGit(io, ['rev-parse', '--show-toplevel'])
   if (!raiz) return
+  // Caminhos a partir da raiz do repositório: só o caderno desta pasta, e não
+  // qualquer outra pasta "caderno" do projeto.
+  const cwd = await io.cwd()
+  const pasta = cwd.startsWith(raiz) ? cwd.slice(raiz.length).replace(/\/+$/, '') : ''
+  const linhas = [`${pasta}/${CAMINHO}`, `${pasta}/caderno/`]
   const caminho = raiz + '/.gitignore'
   const atual = (await io.existe(caminho)) ? await io.ler(caminho) : ''
   const presentes = new Set(atual.split('\n').map((l) => l.trim()))
-  const faltam = LINHAS_GITIGNORE.filter((l) => !presentes.has(l))
+  const faltam = linhas.filter((l) => !presentes.has(l))
   if (faltam.length === 0) return
   const base = atual === '' || atual.endsWith('\n') ? atual : atual + '\n'
   await io.escrever(caminho, base + faltam.join('\n') + '\n')

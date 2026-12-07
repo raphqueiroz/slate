@@ -111,3 +111,15 @@ test('o painel de outro mod passa adiante', async ($, on) => {
   const outro = await $.ui.mount({ ...PANE, plugin: 'outro', requestId: 'outro' })
   expect(await outro.keepsBeneath()).toBe(true)
 })
+
+test('a pergunta da sessão anterior some quando o objetivo muda por outro caminho', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nantigo\n' } })
+  expect(await ui.find({ key: 'continuar' })).toBeDefined()
+  await $.tool.call({ tool: 'mcp__caderno__fechar', resumo: 'r' })
+  await $.tool.call({ tool: 'mcp__caderno__objetivo', texto: 'novo' })
+  await ui.unmount()
+  const ui2 = await $.ui.mount(PANE)
+  expect(await ui2.find({ type: 'Text', text: /^🎯 novo/ })).toBeDefined()
+  expect(await ui2.find({ key: 'continuar' })).toBe(undefined)
+  expect(await ui2.find({ key: 'fechar-anterior' })).toBe(undefined)
+})

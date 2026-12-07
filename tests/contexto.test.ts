@@ -66,3 +66,13 @@ test('cada mensagem leva o caderno no contexto, sem perder o que já havia', asy
   expect(r.context[0]).toBe('antes')
   expect(r.context[1].startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
 })
+
+test('sem objetivo: aponta o resumo da última sessão', () => {
+  const c: Caderno = {
+    ...CADERNO_VAZIO,
+    historico: [{ data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8, arquivo: 'caderno/sessoes/2026-12-05-onboarding.md' }],
+  }
+  expect(montarContexto(c, { somenteLeitura: false })).toContain(
+    'Resumo e decisões da última sessão: caderno/sessoes/2026-12-05-onboarding.md (leia se o Raph quiser continuar dali).',
+  )
+})

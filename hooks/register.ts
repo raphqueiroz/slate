@@ -24,8 +24,13 @@ const SEM_TEXTO = 'Escreva o texto depois do comando, por exemplo /nota cor do h
 // Estado desta sessão. A fonte da verdade é o CADERNO.md, relido a cada mudança.
 let somenteLeitura = false
 let versionar = false
-// Um objetivo ficou aberto de uma sessão anterior: o painel pergunta o que fazer.
-let perguntarContinuar = false
+// O objetivo que ficou aberto de uma sessão anterior: o painel pergunta o que fazer
+// com ele, enquanto ele continuar sendo o objetivo do caderno.
+let objetivoAnterior: string | null = null
+
+function chaveObjetivo(c: Caderno): string | null {
+  return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
+}
 
 const RESUMO_SEM_FECHAR = 'Fechada sem resumo (a sessão terminou sem /fechar).'
 
@@ -47,9 +52,13 @@ function criarIo($): Io {
   }
 }
 
-/** Uma sessão só leitura tenta virar dona de novo: a outra pode ter terminado. */
+/**
+ * Confere quem é dono do caderno antes de cada mudança, mensagem ou desenho:
+ * a dona renova a trava, uma sessão só leitura assume se a outra terminou, e uma
+ * dona que ficou parada demais e perdeu a trava passa a só leitura.
+ */
 async function revisarTrava($): Promise<void> {
-  if (somenteLeitura) somenteLeitura = (await assumirTrava(criarIo($), await $.clock.now())).somenteLeitura
+  somenteLeitura = (await assumirTrava(criarIo($), await $.clock.now())).somenteLeitura
 }
 
 async function criarCtx($): Promise<CtxFerramenta> {
@@ -74,7 +83,7 @@ export function register(on, options) {
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
-    perguntarContinuar = (await carregar(io)).objetivo !== null
+    objetivoAnterior = chaveObjetivo(await carregar(io))
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
     for (const comando of COMANDOS) {
@@ -109,7 +118,11 @@ export function register(on, options) {
     const comTexto = (fn: (c: Caderno, t: string, d: { hoje: string; branch?: string }) => Caderno) => (t: string) =>
       t.trim() ? agir((c, d) => fn(c, t, d)) : undefined
 
-    return desenharPainel($.ui.resolve(e), { caderno, somenteLeitura, perguntarContinuar }, {
+    return desenharPainel($.ui.resolve(e), {
+      caderno,
+      somenteLeitura,
+      perguntarContinuar: objetivoAnterior !== null && objetivoAnterior === chaveObjetivo(caderno),
+    }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
       adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
@@ -117,11 +130,11 @@ export function register(on, options) {
       alternarTarefa: (n) =>
         agir((c) => marcarTarefa(c, n, c.tarefas[n - 1]?.estado === 'feita' ? 'pendente' : 'feita')),
       continuar: () => {
-        perguntarContinuar = false
+        objetivoAnterior = null
         $.ui.invalidate('ui.render')
       },
       fecharAnterior: async () => {
-        perguntarContinuar = false
+        objetivoAnterior = null
         try {
           await fecharEGravar(io, await criarCtx($), { resumo: RESUMO_SEM_FECHAR, decisoes: [] })
         } catch (erro) {
@@ -177,13 +190,20 @@ export function register(on, options) {
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
     await revisarTrava($)
-    await renovarTrava(io, await $.clock.now())
     const texto = montarContexto(await carregar(io), { somenteLeitura })
     return next({ ...e, context: [...(e.context ?? []), texto] })
   })
 
   on('tool.call', async ($, e, next) => {
-    if (typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)) return next(e)
+    if (typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)) {
+      // Num turno longo, cada ferramenta usada mostra que a sessão está viva.
+      try {
+        await renovarTrava(criarIo($), await $.clock.now())
+      } catch {
+        // a trava nunca atrapalha as outras ferramentas
+      }
+      return next(e)
+    }
     const { tool, ...args } = e
     const result = await tratarFerramenta(criarIo($), tool.slice(PREFIXO_FERRAMENTA.length), args, await criarCtx($))
     return { result }

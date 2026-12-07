@@ -20,20 +20,20 @@ test('salvar grava o caderno e acrescenta ao .gitignore sem duplicar', async () 
   await salvar(io, C, { versionar: false })
   await salvar(io, C, { versionar: false })
   expect(ler(arquivos, 'CADERNO.md')).toContain('## Objetivo\ncheckout')
-  expect(ler(arquivos, '.gitignore')).toBe('node_modules\nCADERNO.md\ncaderno/\n')
+  expect(ler(arquivos, '.gitignore')).toBe('node_modules\n/CADERNO.md\n/caderno/\n')
   expect(await carregar(io)).toEqual(C)
 })
 
 test('salvar cria o .gitignore quando não existe', async () => {
   const { io, arquivos } = ioFalso()
   await salvar(io, C, { versionar: false })
-  expect(ler(arquivos, '.gitignore')).toBe('CADERNO.md\ncaderno/\n')
+  expect(ler(arquivos, '.gitignore')).toBe('/CADERNO.md\n/caderno/\n')
 })
 
 test('salvar completa um .gitignore sem quebra de linha no fim', async () => {
-  const { io, arquivos } = ioFalso({ arquivos: { '.gitignore': 'dist\nCADERNO.md' } })
+  const { io, arquivos } = ioFalso({ arquivos: { '.gitignore': 'dist\n/CADERNO.md' } })
   await salvar(io, C, { versionar: false })
-  expect(ler(arquivos, '.gitignore')).toBe('dist\nCADERNO.md\ncaderno/\n')
+  expect(ler(arquivos, '.gitignore')).toBe('dist\n/CADERNO.md\n/caderno/\n')
 })
 
 test('salvar com versionar não mexe no .gitignore', async () => {
@@ -103,4 +103,10 @@ test('liberarTrava solta só a trava desta sessão', async () => {
   const alheia = ioFalso({ store: { 'trava:/work': { sessao: 'outra', em: 1 } } })
   await liberarTrava(alheia.io)
   expect(alheia.kv.get('trava:/work')).toEqual({ sessao: 'outra', em: 1 })
+})
+
+test('.gitignore só ignora o caderno da pasta do projeto, mesmo numa subpasta do repositório', async () => {
+  const { io, arquivos } = ioFalso({ cwd: '/repo/app', git: { raiz: '/repo' } })
+  await salvar(io, C, { versionar: false })
+  expect(ler(arquivos, '/repo/.gitignore')).toBe('/app/CADERNO.md\n/app/caderno/\n')
 })
