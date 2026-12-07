@@ -49,7 +49,7 @@ async function abrir($, on, o: { arquivos?: Record<string, string>; kv?: Record<
 const exato = (t: string) => new RegExp('^' + t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') + '$')
 
 /** A aba ativa: a única com o rótulo sublinhado. */
-async function abaAtiva(ui, nomes = ['Tasks', 'History']): Promise<string | undefined> {
+async function abaAtiva(ui, nomes = ['Planning', 'History']): Promise<string | undefined> {
   for (const nome of nomes) {
     const t = await ui.find({ type: 'Text', text: exato(nome) })
     if (t?.props.underline) return nome
@@ -59,19 +59,19 @@ async function abaAtiva(ui, nomes = ['Tasks', 'History']): Promise<string | unde
 
 // --- Abas ---
 
-test('abre na aba Tasks, com duas abas e sem seta de recolher', async ($, on) => {
+test('abre na aba Planning, com duas abas e sem seta de recolher', async ($, on) => {
   const { ui } = await abrir($, on)
   expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
   expect(await ui.find({ key: 'aba-historico' })).toBeDefined()
   expect(await ui.find({ key: 'aba-backlog' })).toBe(undefined)
   expect(await ui.find({ key: 'aba-sessao' })).toBe(undefined)
   expect(await ui.find({ key: 'recolher' })).toBe(undefined)
-  expect(await abaAtiva(ui)).toBe('Tasks')
+  expect(await abaAtiva(ui)).toBe('Planning')
 })
 
 test('a aba ativa tem o sublinhado na cor de destaque do tema, sem negrito, e a outra fica em cinza', async ($, on) => {
   const { ui } = await abrir($, on)
-  const ativa = await ui.find({ type: 'Text', text: exato('Tasks') })
+  const ativa = await ui.find({ type: 'Text', text: exato('Planning') })
   expect(ativa?.props).toMatchObject({ underline: true, color: 'claude' })
   expect(ativa?.props.bold).toBeFalsy()
   const outra = await ui.find({ type: 'Text', text: exato('History') })
@@ -86,7 +86,7 @@ test('trocar de aba mostra o conteúdo daquela aba', async ($, on) => {
   expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
   expect(await ui.find({ key: 'nova-ideia' })).toBe(undefined)
   await ui.press({ key: 'aba-tarefas' })
-  expect(await abaAtiva(ui)).toBe('Tasks')
+  expect(await abaAtiva(ui)).toBe('Planning')
   expect(await ui.find({ key: 'objetivo' })).toBeDefined()
 })
 
@@ -342,13 +342,13 @@ test('só leitura sem objetivo: diz que não há objetivo e não oferece o campo
 
 test('em português: abas, campos e mensagens vazias', PT, async ($, on) => {
   const { ui } = await abrir($, on)
-  expect(await abaAtiva(ui, ['Tarefas', 'Histórico'])).toBe('Tarefas')
+  expect(await abaAtiva(ui, ['Planejamento', 'Histórico'])).toBe('Planejamento')
   expect((await ui.find({ key: 'objetivo' }))?.props.placeholder).toBe('Qual é o objetivo desta sessão?')
   expect(await ui.find({ type: 'Text', text: exato('Nenhuma ideia guardada') })).toBeDefined()
   expect((await ui.find({ key: 'nova-ideia' }))?.props.placeholder).toBe('Nova ideia…')
   expect((await ui.find({ key: 'sessoes-anteriores' }))?.text).toBe('Sessões anteriores')
   await ui.press({ key: 'aba-historico' })
-  expect(await abaAtiva(ui, ['Tarefas', 'Histórico'])).toBe('Histórico')
+  expect(await abaAtiva(ui, ['Planejamento', 'Histórico'])).toBe('Histórico')
   expect(await ui.find({ type: 'Text', text: exato('Nenhuma sessão fechada ainda') })).toBeDefined()
 })
 
@@ -604,6 +604,34 @@ test('os atalhos ficam no rodapé do painel, à direita', async ($, on) => {
   expect(todos[atalho - 1]?.props.justifyContent).toBe('flex-end')
   const ordem = todos.map((el) => el.key).filter(Boolean)
   expect(ordem.slice(-3)).toEqual(['atalho-tarefa', 'atalho-ideia', 'sessoes-anteriores'])
+})
+
+test('a seção Tasks vem depois do cabeçalho do objetivo, com o título em laranja e a contagem em cinza', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [ ] c\n' } })
+  await ui.press({ key: 'continuar' })
+  const titulo = await ui.find({ type: 'Text', text: exato('Tasks') })
+  expect(titulo?.props.color).toBe('claude')
+  const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  const i = textos.indexOf('Tasks')
+  expect(textos[i + 1]).toBe('3')
+  expect(i).toBeGreaterThan(textos.indexOf(' 1/3'))
+  expect(i).toBeLessThan(textos.indexOf('a'))
+  // uma linha separa o cabeçalho do objetivo da seção Tasks, como no Backlog
+  expect(textos[i - 1]?.startsWith('─')).toBe(true)
+})
+
+test('sem tarefas, a seção Tasks mostra "Nothing to do yet" e não tem contagem', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
+  const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  const i = textos.indexOf('Tasks')
+  expect(i).toBeGreaterThanOrEqual(0)
+  expect(textos[i + 1]).toBe('Nothing to do yet')
+})
+
+test('em português, a aba é Planejamento e a seção é Tarefas', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  expect(await abaAtiva(ui, ['Planejamento', 'Histórico'])).toBe('Planejamento')
+  expect((await ui.find({ type: 'Text', text: exato('Tarefas') }))?.props.color).toBe('claude')
 })
 
 // --- Cores do tema ---

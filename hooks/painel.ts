@@ -84,7 +84,8 @@ function dataCurta(data: string, idioma: Idioma): string {
 
 const TEXTOS = {
   en: {
-    abas: { tarefas: 'Tasks', historico: 'History' },
+    abas: { tarefas: 'Planning', historico: 'History' },
+    tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
     anterior: (o: string) => `Previous session: "${o}"`,
     continuar: 'Continue',
@@ -118,7 +119,8 @@ const TEXTOS = {
     nao: 'No',
   },
   pt: {
-    abas: { tarefas: 'Tarefas', historico: 'Histórico' },
+    abas: { tarefas: 'Planejamento', historico: 'Histórico' },
+    tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
     anterior: (o: string) => `Sessão anterior: "${o}"`,
     continuar: 'Continuar',
@@ -237,8 +239,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       linha({ columnGap: 1 }, t(tx.rotuloObjetivo, { color: FEITA }), Box({ flexShrink: 1, children: [t(o.texto, { wrap: 'wrap' })] })),
     ]
     if (detalhe) cabeca.push(cinza(detalhe))
-    if (total === 0) cabeca.push(cinza(tx.nadaPorFazer))
-    else {
+    if (total > 0) {
       const tamanho = tamanhoBarra(v.largura, feitas, total)
       const cheias = Math.max(0, Math.min(tamanho, v.barra))
       cabeca.push(linha({}, t('━'.repeat(cheias), { color: FEITA }), t('─'.repeat(tamanho - cheias), { color: LINHA }), cinza(` ${feitas}/${total}`)))
@@ -264,7 +265,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         ),
       )
     })
-    if (linhas.length) saida.push(Box({ flexDirection: 'column', marginTop: 1, children: linhas }))
+    // A seção Tasks, no mesmo formato do Backlog: linha, título laranja e a contagem
+    saida.push(regua(), Box({ marginTop: 1, children: [titulo(tx.tituloTarefas, total)] }))
+    if (total === 0) saida.push(cinza(tx.nadaPorFazer))
+    if (linhas.length) saida.push(Box({ flexDirection: 'column', children: linhas }))
 
     const botaoFeitas =
       feitas > 0
@@ -295,7 +299,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // O backlog vem na mesma aba, abaixo das tarefas
   function backlog(): unknown[] {
     const n = c.backlog.length
-    const saida: unknown[] = [Box({ marginTop: 1, children: [linha({ columnGap: 2 }, t('Backlog', { color: DESTAQUE }), ...(n ? [cinza(String(n))] : []))] })]
+    const saida: unknown[] = [Box({ marginTop: 1, children: [titulo('Backlog', n)] })]
     if (!n) {
       saida.push(cinza(tx.semIdeias))
     } else {
@@ -316,6 +320,11 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     }
     if (editavel) saida.push(campo('nova-ideia', tx.novaIdeia, acoes.adicionarIdeia))
     return saida
+  }
+
+  /** O título de uma seção em laranja, com a contagem em cinza ao lado quando há itens. */
+  function titulo(texto: string, n: number) {
+    return linha({ columnGap: 2 }, t(texto, { color: DESTAQUE }), ...(n ? [cinza(String(n))] : []))
   }
 
   // O rodapé: os atalhos, cada um um botão que mostra a própria tecla
