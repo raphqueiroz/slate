@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
-import { TEXTO_FECHAR } from '../hooks/register'
+import { textoFechar } from '../hooks/register'
 import { disco, git, ler, sessao, store } from './apoio'
 
 const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
@@ -39,64 +39,102 @@ async function iniciar($, on, arquivos: Record<string, string> = {}) {
 const rodar = ($, command: string, args = '') => $.command.run({ command, args })
 const COM_OBJETIVO = { 'CADERNO.md': '## Objetivo\ncheckout\n' }
 
-test('registra os cinco comandos; /caderno, /nota e /tarefa rodam durante o turno', async ($, on) => {
+test('Slate: registra os seis comandos em inglês; /slate, /idea, /note e /task rodam durante o turno', async ($, on) => {
   const { comandos } = await iniciar($, on)
-  expect(Object.keys(comandos).sort()).toEqual(['caderno', 'fechar', 'nota', 'objetivo', 'tarefa'])
-  expect(comandos.nota.immediate).toBe(true)
-  expect(comandos.tarefa.immediate).toBe(true)
-  expect(comandos.caderno.immediate).toBe(true)
-  expect(comandos.objetivo.immediate).toBe(undefined)
+  expect(Object.keys(comandos).sort()).toEqual(['end', 'goal', 'idea', 'note', 'slate', 'task'])
+  for (const c of ['slate', 'idea', 'note', 'task']) expect(comandos[c].immediate).toBe(true)
+  expect(comandos.goal.immediate).toBe(undefined)
+  expect(comandos.idea.description).toBe('Saves an idea to the backlog without interrupting Claude')
+  expect(comandos.note.argumentHint).toBe('<note>')
 })
 
-test('/nota guarda no backlog e avisa por toast', async ($, on) => {
+test('/idea guarda no backlog e avisa por toast, sem emoji', async ($, on) => {
   const { d, toasts } = await iniciar($, on)
-  expect(await rodar($, 'nota', 'cor do header')).toEqual({})
+  expect(await rodar($, 'idea', 'cor do header')).toEqual({})
   expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor do header')
-  expect(toasts).toEqual(['💡 Guardado no backlog'])
+  expect(toasts).toEqual(['Saved to the backlog'])
 })
 
-test('/nota sem texto só explica, sem mudar nada', async ($, on) => {
+test('/idea sem texto só explica, sem mudar nada', async ($, on) => {
   const { d, toasts } = await iniciar($, on)
-  await rodar($, 'nota', '   ')
+  await rodar($, 'idea', '   ')
   expect(ler(d, 'SLATE.md')).toBe(undefined)
-  expect(toasts).toEqual(['Escreva o texto depois do comando, por exemplo /nota cor do header'])
+  expect(toasts).toEqual(['Write the text after the command, for example /idea header color'])
 })
 
-test('/tarefa adiciona uma tarefa', async ($, on) => {
+test('/note acrescenta uma linha às notas', async ($, on) => {
+  const { d, toasts } = await iniciar($, on, { 'CADERNO.md': '## Notas\nprimeira\n' })
+  await rodar($, 'note', 'segunda')
+  expect(ler(d, 'SLATE.md')).toContain('## Notes\nprimeira\nsegunda')
+  expect(toasts).toEqual(['Added to your notes'])
+})
+
+test('/note numa sessão só leitura não grava e explica', async ($, on) => {
+  const d = disco(on, {})
+  store(on, { 'trava:/work': { sessao: 'outra', em: HOJE_MS - 60 * 1000 } })
+  sessao(on)
+  git(on)
+  mock.clock(on, { now: HOJE_MS })
+  const toasts: string[] = []
+  on('tool.register', () => ({ value: undefined }))
+  on('command.register', () => ({ value: undefined }))
+  on('ui.toast', ($, e) => {
+    toasts.push(e.text)
+    return { value: undefined }
+  })
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', () => ({ cwd: '/work' }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  await rodar($, 'note', 'x')
+  expect(ler(d, 'SLATE.md')).toBe(undefined)
+  expect(toasts.length).toBe(1)
+})
+
+test('/task adiciona uma tarefa', async ($, on) => {
   const { d, toasts } = await iniciar($, on, COM_OBJETIVO)
-  await rodar($, 'tarefa', 'a')
+  await rodar($, 'task', 'a')
   expect(ler(d, 'SLATE.md')).toContain('## Tasks\n- [ ] a')
-  expect(toasts).toEqual(['✚ Tarefa adicionada'])
+  expect(toasts).toEqual(['Task added'])
 })
 
-test('/objetivo registra e responde em texto', async ($, on) => {
+test('/goal registra e responde em texto, sugerindo uma branch no main', async ($, on) => {
   const { d } = await iniciar($, on)
-  expect(await rodar($, 'objetivo', 'checkout')).toEqual({ text: 'Objetivo registrado: "checkout".' })
+  expect(await rodar($, 'goal', 'checkout')).toEqual({ text: 'Goal set: "checkout".' })
   expect(ler(d, 'SLATE.md')).toContain('## Goal\ncheckout')
 })
 
-test('/objetivo com objetivo ativo avisa por toast', async ($, on) => {
+test('/goal com objetivo ativo avisa por toast', async ($, on) => {
   const { toasts } = await iniciar($, on, COM_OBJETIVO)
-  expect(await rodar($, 'objetivo', 'outro')).toEqual({})
-  expect(toasts).toEqual(['Já existe um objetivo ativo: "checkout". Feche a sessão com /fechar antes.'])
+  expect(await rodar($, 'goal', 'outro')).toEqual({})
+  expect(toasts[0]).toContain('/end')
 })
 
-test('/caderno abre o painel com foco', async ($, on) => {
+test('/slate abre o painel com foco', async ($, on) => {
   const { abertos } = await iniciar($, on)
   abertos.length = 0
-  expect(await rodar($, 'caderno')).toEqual({})
+  expect(await rodar($, 'slate')).toEqual({})
   expect(abertos).toEqual([{ id: 'caderno', title: 'Caderno', columns: 40, backgroundColor: 'transparent', focus: true }])
 })
 
-test('/fechar pede ao Claude o resumo', async ($, on) => {
+test('/end pede ao Claude o resumo, em inglês', async ($, on) => {
   const { prompts, relogio } = await iniciar($, on, COM_OBJETIVO)
-  expect(await rodar($, 'fechar')).toEqual({})
+  expect(await rodar($, 'end')).toEqual({})
   expect(prompts).toEqual([])
   await relogio.settle()
-  expect(prompts.some((p) => p.includes(TEXTO_FECHAR))).toBe(true)
+  expect(prompts.some((p) => p.includes(textoFechar('en')))).toBe(true)
+  expect(textoFechar('en')).toContain('__end')
+  expect(textoFechar('en').startsWith('End the current session')).toBe(true)
 })
 
 test('ao começar a sessão, o painel pede 40 colunas e fundo transparente', async ($, on) => {
   const { abertos } = await iniciar($, on)
   expect(abertos[0]).toMatchObject({ id: 'caderno', columns: 40, backgroundColor: 'transparent' })
+})
+
+test('em português, os comandos mantêm os nomes em inglês e respondem em português', { options: { idioma: 'Português' } }, async ($, on) => {
+  const { comandos, toasts } = await iniciar($, on)
+  expect(comandos.idea.description).toBe('Guarda uma ideia no backlog, sem interromper o Claude')
+  await rodar($, 'idea', 'x')
+  expect(toasts).toEqual(['Guardado no backlog'])
+  expect(await rodar($, 'goal', 'checkout')).toEqual({ text: 'Objetivo registrado: "checkout".' })
 })

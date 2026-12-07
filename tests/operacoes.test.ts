@@ -59,7 +59,7 @@ test('definirObjetivo registra texto, início e branch', () => {
 test('definirObjetivo recusa um segundo objetivo', () => {
   const erro = erroDe(() => definirObjetivo(comObjetivo(), 'outro', '2026-12-07'))
   expect(erro instanceof ErroCaderno).toBe(true)
-  expect(erro?.message).toBe('Já existe um objetivo ativo: "Checkout em 1 passo". Feche a sessão com /fechar antes.')
+  expect(erro?.message).toBe('Já existe um objetivo ativo: "Checkout em 1 passo". Encerre a sessão com /end antes.')
 })
 
 test('definirObjetivo recusa texto vazio', () => {

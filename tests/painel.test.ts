@@ -251,7 +251,7 @@ test('objetivo aberto de antes: fechar grava a sessão e limpa o objetivo', asyn
   const md = ler(d, 'SLATE.md') as string
   expect(md).toContain('## Goal\n_(none)_')
   expect(md).toContain('## Backlog\n- x')
-  expect(ler(d, 'slate/sessions/2026-12-07-antigo.md')).toContain('Fechada sem resumo (a sessão terminou sem /fechar).')
+  expect(ler(d, 'slate/sessions/2026-12-07-antigo.md')).toContain('Fechada sem resumo (a sessão terminou sem /end).')
   expect(await ui.find({ key: 'objetivo' })).toBeDefined()
 })
 

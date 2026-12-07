@@ -15,14 +15,18 @@ import {
   definirObjetivo,
   detalharIdeia,
   detalharTarefa,
+  ehBranchPrincipal,
   marcarTarefa,
+  nomeDeBranch,
   progresso,
   usarBacklogComoObjetivo,
 } from './operacoes'
 import { type Aba, type Aberto, desenharPainel, tamanhoBarra, tracosCheios } from './painel'
 import type { Caderno, DadosSessao, Idioma } from './tipos'
 
-const PREFIXO_FERRAMENTA = 'mcp__caderno__'
+// O nome do plugin: as ferramentas que o Claude vê se chamam mcp__<plugin>__<ferramenta>
+const PLUGIN = 'caderno'
+const PREFIXO_FERRAMENTA = `mcp__${PLUGIN}__`
 const PAINEL = 'caderno'
 // A largura que o painel pede ao abrir (a que a pessoa arrastar vale mais) e o
 // fundo transparente: o mesmo do terminal, sem uma faixa de outra cor.
@@ -39,18 +43,56 @@ const PULSO_MS = 700
 const GIT_MS = 5000
 const MINUTO_MS = 60 * 1000
 
-export const TEXTO_FECHAR =
-  'Feche a sessão atual do caderno: escreva um resumo curto (3 a 6 linhas) do que foi feito e liste as decisões tomadas nesta sessão. Depois chame mcp__caderno__fechar com esses dados. As tarefas não concluídas voltam ao backlog sozinhas.'
+/** O pedido que o /end manda ao Claude, como se a pessoa tivesse escrito: no idioma escolhido. */
+export function textoFechar(idioma: Idioma): string {
+  return idioma === 'pt'
+    ? `Encerre a sessão atual do Slate: escreva um resumo curto (3 a 6 linhas) do que foi feito e liste as decisões tomadas nesta sessão. Depois chame ${PREFIXO_FERRAMENTA}end com esses dados. As tarefas não concluídas voltam ao backlog sozinhas.`
+    : `End the current session on the Slate: write a short summary (3 to 6 lines) of what was done and list the decisions made in this session. Then call ${PREFIXO_FERRAMENTA}end with them. Unfinished tasks go back to the backlog on their own.`
+}
 
-const COMANDOS = [
-  { name: 'caderno', description: 'Abre o painel do caderno do projeto', immediate: true },
-  { name: 'nota', description: 'Guarda uma ideia no backlog, sem interromper o Claude', argumentHint: '<ideia>', immediate: true },
-  { name: 'tarefa', description: 'Adiciona uma tarefa ao objetivo da sessão', argumentHint: '<tarefa>', immediate: true },
-  { name: 'objetivo', description: 'Define o objetivo desta sessão', argumentHint: '<objetivo>' },
-  { name: 'fechar', description: 'Fecha a sessão: o Claude escreve o resumo e as decisões' },
-]
+// Os textos dos comandos, no idioma escolhido. Os nomes dos comandos são sempre em inglês.
+const TEXTOS_COMANDOS = {
+  en: {
+    slate: 'Opens the Slate panel',
+    goal: 'Sets the goal of this session',
+    task: 'Adds a task to the session goal',
+    idea: 'Saves an idea to the backlog without interrupting Claude',
+    note: 'Adds a line to your notes without interrupting Claude',
+    end: 'Ends the session: Claude writes the summary and the decisions',
+    semTexto: 'Write the text after the command, for example /idea header color',
+    ideiaGuardada: 'Saved to the backlog',
+    tarefaAdicionada: 'Task added',
+    notaAcrescentada: 'Added to your notes',
+    objetivoDefinido: (t: string) => `Goal set: "${t}".`,
+    sugestaoBranch: (b: string) => ` Tip: create the branch ${b} before you start.`,
+  },
+  pt: {
+    slate: 'Abre o painel do Slate',
+    goal: 'Define o objetivo desta sessão',
+    task: 'Adiciona uma tarefa ao objetivo da sessão',
+    idea: 'Guarda uma ideia no backlog, sem interromper o Claude',
+    note: 'Acrescenta uma linha às suas notas, sem interromper o Claude',
+    end: 'Encerra a sessão: o Claude escreve o resumo e as decisões',
+    semTexto: 'Escreva o texto depois do comando, por exemplo /idea cor do header',
+    ideiaGuardada: 'Guardado no backlog',
+    tarefaAdicionada: 'Tarefa adicionada',
+    notaAcrescentada: 'Acrescentado às notas',
+    objetivoDefinido: (t: string) => `Objetivo registrado: "${t}".`,
+    sugestaoBranch: (b: string) => ` Dica: crie a branch ${b} antes de começar.`,
+  },
+}
 
-const SEM_TEXTO = 'Escreva o texto depois do comando, por exemplo /nota cor do header'
+function comandos(idioma: Idioma) {
+  const tx = TEXTOS_COMANDOS[idioma]
+  return [
+    { name: 'slate', description: tx.slate, immediate: true },
+    { name: 'goal', description: tx.goal, argumentHint: '<goal>' },
+    { name: 'task', description: tx.task, argumentHint: '<task>', immediate: true },
+    { name: 'idea', description: tx.idea, argumentHint: '<idea>', immediate: true },
+    { name: 'note', description: tx.note, argumentHint: '<note>', immediate: true },
+    { name: 'end', description: tx.end },
+  ]
+}
 
 // Estado desta sessão. A fonte da verdade é o CADERNO.md, relido a cada mudança.
 let somenteLeitura = false
@@ -174,7 +216,7 @@ function chaveObjetivo(c: Caderno): string | null {
   return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
 }
 
-const RESUMO_SEM_FECHAR = 'Fechada sem resumo (a sessão terminou sem /fechar).'
+const RESUMO_SEM_FECHAR = 'Fechada sem resumo (a sessão terminou sem /end).'
 
 /** O Io do armazenamento, feito a partir do $ deste hook. */
 function criarIo($): Io {
@@ -268,7 +310,7 @@ export function register(on, options) {
     marcadorAceso = true
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
-    for (const comando of COMANDOS) {
+    for (const comando of comandos(idioma)) {
       try {
         await $.command.register(comando)
       } catch {
@@ -541,34 +583,55 @@ export function register(on, options) {
     return next(e)
   })
 
-  on('command.run', { command: 'caderno' }, async ($) => {
+  on('command.run', { command: 'slate' }, async ($) => {
     await $.ui.open({ ...ABRIR, focus: true })
     return {}
   })
 
-  on('command.run', { command: 'nota' }, async ($, e) => {
-    if (!e.args.trim()) return toast($, SEM_TEXTO)
+  on('command.run', { command: 'idea' }, async ($, e) => {
+    const tx = TEXTOS_COMANDOS[idioma]
+    if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'backlog_add', { text: e.args }, await criarCtx($))
-    return toast($, r.startsWith('Erro: ') ? r.slice(6) : '💡 Guardado no backlog')
+    return toast($, r.startsWith('Erro: ') ? r.slice(6) : tx.ideiaGuardada)
   })
 
-  on('command.run', { command: 'tarefa' }, async ($, e) => {
-    if (!e.args.trim()) return toast($, SEM_TEXTO)
+  on('command.run', { command: 'note' }, async ($, e) => {
+    const tx = TEXTOS_COMANDOS[idioma]
+    const linha = e.args.trim()
+    if (!linha) return toast($, tx.semTexto)
+    try {
+      await alterar(criarIo($), await criarCtx($), (c) => definirNotas(c, c.notas.trim() ? c.notas.trimEnd() + '\n' + linha : linha))
+      return toast($, tx.notaAcrescentada)
+    } catch (erro) {
+      if (erro instanceof ErroCaderno) return toast($, erro.message)
+      throw erro
+    }
+  })
+
+  on('command.run', { command: 'task' }, async ($, e) => {
+    const tx = TEXTOS_COMANDOS[idioma]
+    if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'tasks_add', { texts: [e.args] }, await criarCtx($))
-    return toast($, r.startsWith('Erro: ') ? r.slice(6) : '✚ Tarefa adicionada')
+    return toast($, r.startsWith('Erro: ') ? r.slice(6) : tx.tarefaAdicionada)
   })
 
-  on('command.run', { command: 'objetivo' }, async ($, e) => {
-    if (!e.args.trim()) return toast($, SEM_TEXTO)
-    const r = await tratarFerramenta(criarIo($), 'goal', { text: e.args }, await criarCtx($))
-    return r.startsWith('Erro: ') ? toast($, r.slice(6)) : { text: r }
+  on('command.run', { command: 'goal' }, async ($, e) => {
+    const tx = TEXTOS_COMANDOS[idioma]
+    if (!e.args.trim()) return toast($, tx.semTexto)
+    const io = criarIo($)
+    const r = await tratarFerramenta(io, 'goal', { text: e.args }, await criarCtx($))
+    if (r.startsWith('Erro: ')) return toast($, r.slice(6))
+    // A resposta é para a pessoa: no idioma dela, com a dica da branch quando está no main
+    const objetivo = (await carregar(io)).objetivo?.texto ?? e.args.trim()
+    const branch = await lerBranch(io)
+    return { text: tx.objetivoDefinido(objetivo) + (ehBranchPrincipal(branch) ? tx.sugestaoBranch(nomeDeBranch(objetivo)) : '') }
   })
 
-  on('command.run', { command: 'fechar' }, async ($) => {
+  on('command.run', { command: 'end' }, async ($) => {
     // Um comando não pode abrir um turno enquanto roda: o pedido sai num
     // temporizador, depois que o comando terminar.
     $.clock.after(0, () => {
-      void $.prompt.submit({ text: TEXTO_FECHAR, asUser: true })
+      void $.prompt.submit({ text: textoFechar(idioma), asUser: true })
     })
     return {}
   })

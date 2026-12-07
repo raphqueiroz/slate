@@ -64,7 +64,7 @@ export function ehBranchPrincipal(branch: string | undefined): boolean {
 
 export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?: string): Caderno {
   if (c.objetivo) {
-    throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Feche a sessão com /fechar antes.`)
+    throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Encerre a sessão com /end antes.`)
   }
   const objetivo = { texto: aparar(texto), inicio: hoje, ...(branch ? { branch } : {}) }
   return { ...c, objetivo }
