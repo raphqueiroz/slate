@@ -56,13 +56,17 @@ const DESTAQUE = 'claude'
 const FEITA = 'success'
 const SECUNDARIO = 'inactive'
 const LINHA = 'subtle'
-export const BARRA = 20
 // A margem de cada lado do painel, em colunas.
 export const MARGEM = 5
 
+/** Quantos traços a barra tem: a largura toda, menos as margens e o " feitas/total". */
+export function tamanhoBarra(largura: number, feitas: number, total: number): number {
+  return Math.max(10, largura - 2 * MARGEM - ` ${feitas}/${total}`.length)
+}
+
 /** Os traços cheios da barra para um progresso. */
-export function tracosCheios(feitas: number, total: number): number {
-  return total === 0 ? 0 : Math.round((feitas / total) * BARRA)
+export function tracosCheios(feitas: number, total: number, tamanho: number): number {
+  return total === 0 ? 0 : Math.round((feitas / total) * tamanho)
 }
 
 const MESES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -225,8 +229,9 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (detalhe) cabeca.push(cinza(detalhe))
     if (total === 0) cabeca.push(cinza(tx.nadaPorFazer))
     else {
-      const cheias = Math.max(0, Math.min(BARRA, v.barra))
-      cabeca.push(linha({}, t('━'.repeat(cheias), { color: FEITA }), t('─'.repeat(BARRA - cheias), { color: LINHA }), cinza(` ${feitas}/${total}`)))
+      const tamanho = tamanhoBarra(v.largura, feitas, total)
+      const cheias = Math.max(0, Math.min(tamanho, v.barra))
+      cabeca.push(linha({}, t('━'.repeat(cheias), { color: FEITA }), t('─'.repeat(tamanho - cheias), { color: LINHA }), cinza(` ${feitas}/${total}`)))
     }
     saida.push(Box({ flexDirection: 'column', marginTop: 1, children: cabeca }))
 

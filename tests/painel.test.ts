@@ -156,12 +156,13 @@ test('nenhum texto usa negrito nem o efeito apagado do terminal', async ($, on) 
   }
 })
 
-test('a barra de progresso mostra feitas e total', async ($, on) => {
+test('a barra de progresso ocupa a largura toda e mostra feitas e total', async ($, on) => {
   const { ui } = await abrir($, on, {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' },
   })
-  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('─'.repeat(10)) })).toBeDefined()
+  // 60 colunas, menos 5 de margem de cada lado, menos " 1/2": 46 traços, metade cheios
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(23)) })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('─'.repeat(23)) })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato(' 1/2') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Nothing to do yet') })).toBe(undefined)
 })
@@ -623,9 +624,9 @@ test('a barra desliza até o novo tamanho', async ($, on) => {
   const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 't-1' })
-  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBe(undefined)
-  await relogio.advance(400)
-  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(23)) })).toBe(undefined)
+  await relogio.advance(500)
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(23)) })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato(' 1/2') })).toBeDefined()
 })
 

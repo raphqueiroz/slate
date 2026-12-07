@@ -13,7 +13,7 @@ import {
   progresso,
   usarBacklogComoObjetivo,
 } from './operacoes'
-import { type Aba, type Aberto, desenharPainel, tracosCheios } from './painel'
+import { type Aba, type Aberto, desenharPainel, tamanhoBarra, tracosCheios } from './painel'
 import type { Caderno, Idioma } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
@@ -216,7 +216,8 @@ export function register(on, options) {
     await revisarTrava($)
     const caderno = await carregar(io)
     const { feitas, total } = progresso(caderno)
-    moverBarra($, tracosCheios(feitas, total))
+    const largura = e.props?.bodyColumns ?? 40
+    moverBarra($, tracosCheios(feitas, total, tamanhoBarra(largura, feitas, total)))
 
     /** Roda uma ação do painel: muda o caderno e redesenha; um erro do caderno vira aviso. */
     const agir = async (fn: (c: Caderno, d: { hoje: string; branch?: string }) => Caderno) => {
@@ -241,7 +242,7 @@ export function register(on, options) {
       feitasEscondidas,
       aberto,
       confirmandoApagar,
-      largura: e.props?.bodyColumns ?? 40,
+      largura,
       barra: barra ?? 0,
       brilhando,
       marcadorAceso,
