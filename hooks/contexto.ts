@@ -14,6 +14,10 @@ const SEM_OBJETIVO =
 const REGRAS =
   'Rules: when a plan is approved, add each step with mcp__slate__tasks_add; mark progress with mcp__slate__task_mark; ideas outside the goal go to the backlog with mcp__slate__backlog_add; a plan step that is already in the backlog becomes a task with mcp__slate__backlog_promote, and an idea that is no longer wanted goes away with mcp__slate__backlog_delete. The user ends the session with /end.'
 
+// A lista de tarefas mostra o que está sendo feito: o painel pisca as que estão em andamento
+const STATUS =
+  'Status: keep the task list in step with the work. Mark a task in_progress right before you (or a subagent) start it, and done as soon as it is finished; when it stops or waits for the user, set it back to pending, or blocked if it is stuck. Several tasks can be in progress at once only when they really run in parallel.'
+
 const FOCO =
   'Focus: compare each request from the user with the goal. Outside it: if it is small, do it and say in one line that it was outside the goal; if it is bigger, stop first and offer to save it to the backlog, include it anyway, or end this session and start another.'
 
@@ -88,5 +92,6 @@ function montarLinhas(c: Caderno, o: { branch?: string }): string[] {
   linhas.push(...linhaNotas(c))
   linhas.push(FOCO)
   linhas.push(REGRAS)
+  linhas.push(STATUS)
   return linhas
 }

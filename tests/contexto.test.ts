@@ -240,3 +240,14 @@ test('objetivo começado no main e agora na branch sugerida: sem aviso de troca'
   expect(t).not.toContain('Atenção: o objetivo começou')
 })
 
+
+test('com objetivo, uma regra pede que a lista de tarefas acompanhe o trabalho de verdade', () => {
+  const c = adicionarTarefas(definirObjetivo(CADERNO_VAZIO, 'x', '2026-12-07'), ['a'])
+  const linhas = montarContexto(c, {}).split('\n')
+  const status = linhas.findIndex((l) => l.startsWith('Status:'))
+  expect(status).toBe(linhas.findIndex((l) => l.startsWith('Rules:')) + 1)
+  expect(linhas[status]).toBe(
+    'Status: keep the task list in step with the work. Mark a task in_progress right before you (or a subagent) start it, and done as soon as it is finished; when it stops or waits for the user, set it back to pending, or blocked if it is stuck. Several tasks can be in progress at once only when they really run in parallel.',
+  )
+  expect(montarContexto(CADERNO_VAZIO, {})).not.toContain('Status:')
+})
