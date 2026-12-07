@@ -6,8 +6,10 @@ import {
   adicionarBacklog,
   adicionarTarefas,
   definirObjetivo,
+  ehBranchPrincipal,
   fecharSessao,
   marcarTarefa,
+  nomeDeBranch,
   progresso,
 } from './operacoes'
 import type { Caderno, Estado } from './tipos'
@@ -123,7 +125,8 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
       case 'objetivo': {
         const branch = await lerBranch(io)
         const c = await alterar(io, ctx, (c) => definirObjetivo(c, texto(args.texto), hojeLocal(ctx.agoraMs), branch))
-        return `Objetivo registrado: "${c.objetivo?.texto}".`
+        const sugestao = ehBranchPrincipal(branch) ? ` Sugestão: crie a branch ${nomeDeBranch(c.objetivo?.texto ?? '')} antes de começar.` : ''
+        return `Objetivo registrado: "${c.objetivo?.texto}".${sugestao}`
       }
       case 'tarefas_adicionar': {
         const textos = Array.isArray(args.textos) ? args.textos.map(texto) : []

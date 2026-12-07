@@ -44,6 +44,24 @@ function tarefaExiste(c: Caderno, numero: number) {
   }
 }
 
+/** O nome de branch sugerido para um objetivo: feat/ + o texto em minúsculas, sem acentos, com hífens. */
+export function nomeDeBranch(texto: string): string {
+  const base = texto
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '')
+  return 'feat/' + (base || 'objetivo')
+}
+
+/** O main ou o master: onde um objetivo não deveria começar. */
+export function ehBranchPrincipal(branch: string | undefined): boolean {
+  return branch === 'main' || branch === 'master'
+}
+
 export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?: string): Caderno {
   if (c.objetivo) {
     throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Feche a sessão com /fechar antes.`)

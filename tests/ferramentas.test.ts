@@ -6,11 +6,11 @@ const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
 const MIN = 60 * 1000
 
 /** Prepara stubs e dispara session.start, como Claude Code faria. */
-async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown> } = {}) {
+async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown>; branch?: string } = {}) {
   const d = disco(on, o.arquivos)
   const kv = store(on, o.kv)
   sessao(on)
-  git(on, { branch: 'feat/checkout' })
+  git(on, { branch: o.branch ?? 'feat/checkout' })
   const relogio = mock.clock(on, { now: HOJE_MS })
   const registradas: string[] = []
   on('tool.register', ($, e) => {
@@ -151,4 +151,16 @@ test('as ferramentas dizem que o detalhe é opcional', () => {
   expect(props('tarefas_adicionar').detalhes).toBeDefined()
   expect(props('backlog_adicionar').detalhe).toBeDefined()
   expect(FERRAMENTAS.find((f) => f.name === 'tarefas_adicionar')?.inputSchema.required).toEqual(['textos'])
+})
+
+test('objetivo registrado no main sugere uma branch', async ($, on) => {
+  await iniciar($, on, { branch: 'main' })
+  expect(await chamar($, 'objetivo', { texto: 'Checkout em 1 passo' })).toBe(
+    'Objetivo registrado: "Checkout em 1 passo". Sugestão: crie a branch feat/checkout-em-1-passo antes de começar.',
+  )
+})
+
+test('objetivo registrado no master também sugere (numa branch de feature, não: ver o teste de registro)', async ($, on) => {
+  await iniciar($, on, { branch: 'master' })
+  expect(await chamar($, 'objetivo', { texto: 'x' })).toContain('Sugestão: crie a branch feat/x antes de começar.')
 })

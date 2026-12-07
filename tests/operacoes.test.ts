@@ -6,6 +6,8 @@ import {
   adicionarTarefas,
   apagarIdeia,
   apagarTarefa,
+  ehBranchPrincipal,
+  nomeDeBranch,
   definirNotas,
   definirObjetivo,
   detalharIdeia,
@@ -209,4 +211,20 @@ test('definirNotas guarda o texto sem os espaços sobrando no fim e protege os t
   const c = definirNotas(CADERNO_VAZIO, 'a\n## título\n\n\n')
   expect(c.notas).toBe('a\n### título')
   expect(definirNotas(c, '   ').notas).toBe('')
+})
+
+test('nomeDeBranch: feat/ + objetivo em minúsculas, sem acentos, com hífens', () => {
+  expect(nomeDeBranch('Checkout em 1 passo')).toBe('feat/checkout-em-1-passo')
+  expect(nomeDeBranch('Ação: revisão do checkout!')).toBe('feat/acao-revisao-do-checkout')
+  expect(nomeDeBranch('!!! ???')).toBe('feat/objetivo')
+  const longo = nomeDeBranch('refine the caderno workflow for working with Claude Code in the terminal')
+  expect(longo.length - 'feat/'.length).toBeLessThanOrEqual(40)
+  expect(longo.endsWith('-')).toBe(false)
+})
+
+test('ehBranchPrincipal: só main e master', () => {
+  expect(ehBranchPrincipal('main')).toBe(true)
+  expect(ehBranchPrincipal('master')).toBe(true)
+  expect(ehBranchPrincipal('feat/x')).toBe(false)
+  expect(ehBranchPrincipal(undefined)).toBe(false)
 })
