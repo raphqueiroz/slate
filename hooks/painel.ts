@@ -57,6 +57,8 @@ const FEITA = 'success'
 const SECUNDARIO = 'inactive'
 const LINHA = 'subtle'
 export const BARRA = 20
+// A margem de cada lado do painel, em colunas.
+export const MARGEM = 5
 
 /** Os traços cheios da barra para um progresso. */
 export function tracosCheios(feitas: number, total: number): number {
@@ -164,7 +166,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   const t = (texto: string, props: Record<string, unknown> = {}) => Text({ ...props, children: [texto] })
   const cinza = (texto: string, props: Record<string, unknown> = {}) => t(texto, { color: SECUNDARIO, ...props })
   const linha = (props: Record<string, unknown>, ...children) => Box({ flexDirection: 'row', ...props, children })
-  const regua = () => Box({ marginTop: 1, children: [t('─'.repeat(Math.max(1, v.largura - 2)), { color: LINHA })] })
+  const regua = () => Box({ marginTop: 1, children: [t('─'.repeat(Math.max(1, v.largura - 2 * MARGEM)), { color: LINHA })] })
   // Um atalho só vale quando nenhum campo de digitar tem o foco.
   const tecla = (k: string) => (v.digitando ? {} : { hotkey: k })
   const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '') =>
@@ -189,7 +191,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), regua(), rodape())
   else filhos.push(regua(), ...abaHistorico())
 
-  return Box({ flexDirection: 'column', paddingX: 1, children: filhos })
+  return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhos })
 
   function abaTarefas(): unknown[] {
     const saida: unknown[] = [regua()]
@@ -253,13 +255,14 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (feitas > 0) {
       saida.push(
         linha(
-          {},
+          { justifyContent: 'flex-end' },
           Button({
             key: 'feitas',
             label: v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas,
             plain: true,
             ...tecla('h'),
             onPress: acoes.alternarFeitas,
+            children: [cinza(v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas)],
           }),
         ),
       )
@@ -341,7 +344,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       Box({ flexDirection: 'column', marginTop: 1, children: [t(item.texto, { wrap: 'wrap' }), cinza(meta)] }),
       Box({ marginTop: 1, children: [item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe)] }),
     )
-    if (!editavel) return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
+    if (!editavel) return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })
 
     const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
     filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? ''), regua())
@@ -372,7 +375,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       }
     }
     filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes))
-    return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
+    return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })
   }
 
   function abaHistorico(): unknown[] {

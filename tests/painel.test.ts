@@ -141,8 +141,8 @@ test('sem caixas nem fundos: linhas ─ da largura do painel separam as seções
   const caixas = await ui.findAll({ type: 'Box' })
   expect(caixas.filter((b) => b.props.borderStyle)).toHaveLength(0)
   expect(caixas.filter((b) => b.props.backgroundColor)).toHaveLength(0)
-  // 60 colunas do corpo menos 1 de margem de cada lado
-  const linhas = await ui.findAll({ type: 'Text', text: exato('─'.repeat(58)) })
+  // 60 colunas do corpo menos 5 de margem de cada lado
+  const linhas = await ui.findAll({ type: 'Text', text: exato('─'.repeat(50)) })
   expect(linhas.length).toBeGreaterThanOrEqual(2)
   expect(linhas.every((l) => l.props.color === 'subtle')).toBe(true)
 })
@@ -505,6 +505,23 @@ test('em português: a tela do item', PT, async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato('Apagar?') })).toBeDefined()
   expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Sim')
   expect((await ui.find({ key: 'apagar-nao' }))?.text).toBe('Não')
+})
+
+test('o painel tem margem de 5 colunas dos dois lados', async ($, on) => {
+  const { ui } = await abrir($, on)
+  const raiz = (await ui.findAll({ type: 'Box' }))[0]
+  expect(raiz?.props.paddingX).toBe(5)
+})
+
+test('Hide done fica em cinza, alinhado à direita', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
+  const botao = await ui.find({ key: 'feitas' })
+  expect(botao?.props).toMatchObject({ label: 'Hide done', hotkey: 'h' })
+  expect((await ui.find({ type: 'Text', text: exato('Hide done') }))?.props.color).toBe('inactive')
+  // O botão vem logo dentro de uma linha alinhada à direita
+  const todos = await ui.findAll({})
+  const i = todos.findIndex((el) => el.key === 'feitas')
+  expect(todos[i - 1]?.props.justifyContent).toBe('flex-end')
 })
 
 // --- Cores do tema ---
