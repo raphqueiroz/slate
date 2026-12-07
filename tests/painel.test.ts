@@ -833,7 +833,10 @@ test('a tela da tarefa: tipo em laranja, nome, status com o sinal, Details e as 
   const espaco = todos.findIndex((el) => el.type === 'Box' && el.props.flexGrow === 1)
   expect(espaco).toBeGreaterThan(todos.findIndex((el) => el.type === 'Text' && el.text === 'pelo CEP'))
   expect(espaco).toBeLessThan(marcar)
-  expect(todos[marcar - 1]?.props.justifyContent).toBe('flex-end')
+  // a linha das ações começa logo antes do primeiro botão do rodapé (Edit)
+  const primeiro = todos.findIndex((el) => el.key === 'editar-detalhe')
+  expect(primeiro).toBeLessThan(marcar)
+  expect(todos[primeiro - 1]?.props.justifyContent).toBe('flex-end')
   expect((await ui.findAll({ type: 'Box' }))[0]?.props.minHeight).toBe(30)
 })
 
