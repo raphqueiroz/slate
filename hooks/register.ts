@@ -1,4 +1,4 @@
-import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, liberarTrava, renovarTrava } from './armazenamento'
+import { type InfoGit, type Io, assumirTrava, carregar, hojeLocal, lerBranch, lerInfoGit, liberarTrava, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
 import {
@@ -29,6 +29,9 @@ const SOM_ACORDE = 'sons/acorde.wav'
 const BRILHO_MS = 1000
 const PASSO_BARRA_MS = 80
 const PULSO_MS = 700
+// O git é lido no máximo a cada GIT_MS, e o tempo da sessão é redesenhado a cada minuto.
+const GIT_MS = 5000
+const MINUTO_MS = 60 * 1000
 
 export const TEXTO_FECHAR =
   'Feche a sessão atual do caderno: escreva um resumo curto (3 a 6 linhas) do que foi feito e liste as decisões tomadas nesta sessão. Depois chame mcp__caderno__fechar com esses dados. As tarefas não concluídas voltam ao backlog sozinhas.'
@@ -67,8 +70,15 @@ let timerBarra: { cancel(): void } | null = null
 let brilhando: number[] = []
 let marcadorAceso = true
 let timerPulso: { cancel(): void } | null = null
+// O cabeçalho: quando a sessão começou e o git lido por último.
+let inicioSessao = 0
+let infoGit: InfoGit | null = null
+let infoGitEm = -Infinity
+let timerMinuto: { cancel(): void } | null = null
 
 function pararTimers() {
+  timerMinuto?.cancel()
+  timerMinuto = null
   timerBarra?.cancel()
   timerBarra = null
   timerPulso?.cancel()
@@ -166,6 +176,7 @@ async function criarCtx($): Promise<CtxFerramenta> {
     agoraMs: await $.clock.now(),
     aoMudar: (c: Caderno) => {
       reagirMudanca($, c)
+      infoGitEm = -Infinity
       $.ui.invalidate('ui.render')
     },
   }
@@ -193,6 +204,10 @@ export function register(on, options) {
     aberto = null
     confirmandoApagar = false
     pararTimers()
+    inicioSessao = await $.clock.now()
+    infoGit = null
+    infoGitEm = -Infinity
+    timerMinuto = $.clock.every(MINUTO_MS, () => $.ui.invalidate('ui.render'))
     barra = null
     brilhando = []
     marcadorAceso = true
@@ -217,6 +232,11 @@ export function register(on, options) {
     const caderno = await carregar(io)
     const { feitas, total } = progresso(caderno)
     const largura = e.props?.bodyColumns ?? 40
+    const agora = await $.clock.now()
+    if (agora - infoGitEm >= GIT_MS) {
+      infoGit = (await lerInfoGit(io, caderno.objetivo?.inicio || undefined)) ?? null
+      infoGitEm = agora
+    }
     moverBarra($, tracosCheios(feitas, total, tamanhoBarra(largura, feitas, total)))
 
     /** Roda uma ação do painel: muda o caderno e redesenha; um erro do caderno vira aviso. */
@@ -244,6 +264,8 @@ export function register(on, options) {
       confirmandoApagar,
       largura,
       altura: e.props?.scroll?.bodyRows ?? 0,
+      minutos: Math.floor((agora - inicioSessao) / MINUTO_MS),
+      git: infoGit,
       barra: barra ?? 0,
       brilhando,
       marcadorAceso,
@@ -339,10 +361,12 @@ export function register(on, options) {
   })
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId === undefined && timerPulso) {
-      timerPulso.cancel()
+    if (e.agentId === undefined) {
+      timerPulso?.cancel()
       timerPulso = null
       marcadorAceso = true
+      // O turno pode ter mudado arquivos e feito commits: o git é lido de novo.
+      infoGitEm = -Infinity
       $.ui.invalidate('ui.render')
     }
     return next(e)

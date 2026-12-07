@@ -29,6 +29,8 @@ Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
 
 O painel usa o fundo do próprio terminal, sem caixas e com 5 colunas de margem de cada lado: linhas finas separam o objetivo, as tarefas, o backlog e o rodapé. As cores vêm do tema do Claude Code. A tarefa atual (a primeira em andamento ou, sem nenhuma, a primeira pendente) tem um `▸` na frente, que pulsa devagar enquanto o Claude trabalha.
 
+O cabeçalho mostra o objetivo, a branch, a data de início e há quanto tempo esta sessão começou. Numa segunda linha, só quando há algo, aparecem os arquivos com alterações não commitadas, os commits feitos desde o início do objetivo e as tarefas bloqueadas, em vermelho. O git é lido no máximo a cada 5 segundos, a cada minuto e no fim de cada turno.
+
 Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho.
 
 ### Atalhos

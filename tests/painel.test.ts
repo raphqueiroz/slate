@@ -23,11 +23,15 @@ const PANE = {
 const SO_LEITURA = 'Open in another session — read only'
 const PT = { options: { idioma: 'Português' } }
 
-async function abrir($, on, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown> } = {}) {
+async function abrir(
+  $,
+  on,
+  o: { arquivos?: Record<string, string>; kv?: Record<string, unknown>; git?: { status?: string; commits?: number; chamadas?: string[] } } = {},
+) {
   const d = disco(on, o.arquivos)
   store(on, o.kv)
   sessao(on)
-  git(on, { branch: 'feat/x' })
+  git(on, { branch: 'feat/x', ...o.git })
   const relogio = mock.clock(on, { now: HOJE_MS })
   const sons: string[] = []
   on('tool.register', () => ({ value: undefined }))
@@ -632,6 +636,69 @@ test('em português, a aba é Planejamento e a seção é Tarefas', PT, async ($
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
   expect(await abaAtiva(ui, ['Planejamento', 'Histórico'])).toBe('Planejamento')
   expect((await ui.find({ type: 'Text', text: exato('Tarefas') }))?.props.color).toBe('claude')
+})
+
+// --- Cabeçalho: tempo, alterações, commits e bloqueadas ---
+
+const COM_INICIO = '## Objetivo\nx\n<!-- inicio: 2026-12-05 · branch: feat/x -->\n\n## Tarefas\n- [ ] a\n'
+
+test('o cabeçalho mostra há quanto tempo a sessão começou', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_INICIO } })
+  expect(await ui.find({ type: 'Text', text: exato(' · <1m') })).toBeDefined()
+  await relogio.advance(12 * MIN)
+  expect(await ui.find({ type: 'Text', text: exato(' · 12m') })).toBeDefined()
+  await relogio.advance(88 * MIN)
+  expect(await ui.find({ type: 'Text', text: exato(' · 1h 40m') })).toBeDefined()
+})
+
+test('o cabeçalho mostra as alterações não commitadas e os commits desde o início do objetivo', async ($, on) => {
+  const chamadas: string[] = []
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': COM_INICIO },
+    git: { status: ' M a.ts\n?? b.ts\n', commits: 5, chamadas },
+  })
+  expect((await ui.find({ type: 'Text', text: exato('2 changed') }))?.props.color).toBe('inactive')
+  expect((await ui.find({ type: 'Text', text: exato('5 commits') }))?.props.color).toBe('inactive')
+  expect(chamadas).toContain('git rev-list --count --since=2026-12-05T00:00:00 HEAD')
+})
+
+test('o git é lido no máximo a cada poucos segundos, não a cada desenho', async ($, on) => {
+  const chamadas: string[] = []
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_INICIO }, git: { chamadas } })
+  await ui.find({ key: 'aba-historico' })
+  await ui.find({ key: 'aba-historico' })
+  const status = () => chamadas.filter((c) => c === 'git status --porcelain').length
+  expect(status()).toBe(1)
+  // o redesenho de cada minuto lê de novo
+  await relogio.advance(MIN)
+  await ui.find({ key: 'aba-historico' })
+  expect(status()).toBe(2)
+  // o fim de um turno também, mesmo antes de passar o tempo
+  await relogio.advance(1000)
+  await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' })
+  await ui.find({ key: 'aba-historico' })
+  expect(status()).toBe(3)
+})
+
+test('sem alterações, commits nem bloqueadas, a segunda linha do cabeçalho não aparece', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_INICIO } })
+  const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(textos.some((t) => /changed|commit|blocked/.test(t ?? ''))).toBe(false)
+})
+
+test('as tarefas bloqueadas aparecem em vermelho no cabeçalho', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [!] a\n- [!] b\n- [ ] c\n' } })
+  expect((await ui.find({ type: 'Text', text: exato('2 blocked') }))?.props.color).toBe('error')
+})
+
+test('em português: alterações, commits e bloqueadas no singular e no plural', PT, async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n<!-- inicio: 2026-12-05 -->\n\n## Tarefas\n- [!] a\n' },
+    git: { status: ' M a.ts\n', commits: 1 },
+  })
+  expect(await ui.find({ type: 'Text', text: exato('1 alteração') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('1 commit') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('1 bloqueada') })).toBeDefined()
 })
 
 // --- Cores do tema ---

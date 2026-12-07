@@ -21,6 +21,10 @@ export type VistaPainel = {
   largura: number
   /** A altura do corpo do painel, em linhas: o rodapé fica na última. */
   altura: number
+  /** Há quantos minutos esta sessão começou. */
+  minutos: number
+  /** Alterações não commitadas e commits desde o início do objetivo; null sem git. */
+  git: { alteracoes: number; commits: number } | null
   /** Quantos traços da barra estão cheios agora: ela desliza até o valor certo. */
   barra: number
   /** As tarefas (de 0) que acabaram de ser feitas e brilham por um instante. */
@@ -93,6 +97,9 @@ const TEXTOS = {
     objetivo: 'What is the goal of this session?',
     semObjetivo: 'No active goal',
     rotuloObjetivo: 'Goal:',
+    alteracoes: (n: number) => `${n} changed`,
+    commits: (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`,
+    bloqueadas: (n: number) => `${n} blocked`,
     desde: (d: string) => 'since ' + d,
     nadaPorFazer: 'Nothing to do yet',
     mostrarFeitas: (n: number) => `Show done (${n})`,
@@ -128,6 +135,9 @@ const TEXTOS = {
     objetivo: 'Qual é o objetivo desta sessão?',
     semObjetivo: 'Nenhum objetivo ativo',
     rotuloObjetivo: 'Objetivo:',
+    alteracoes: (n: number) => `${n} ${n === 1 ? 'alteração' : 'alterações'}`,
+    commits: (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`,
+    bloqueadas: (n: number) => `${n} ${n === 1 ? 'bloqueada' : 'bloqueadas'}`,
     desde: (d: string) => 'desde ' + d,
     nadaPorFazer: 'Nada por fazer ainda',
     mostrarFeitas: (n: number) => `Mostrar feitas (${n})`,
@@ -162,6 +172,14 @@ const SINAL: Record<Estado, { texto: string; cor: string }> = {
   andamento: { texto: '◐', cor: DESTAQUE },
   feita: { texto: '●', cor: FEITA },
   bloqueada: { texto: '⊘', cor: 'error' },
+}
+
+/** Uma duração curta: "<1m", "12m", "1h 40m". */
+export function duracao(minutos: number): string {
+  if (minutos < 1) return '<1m'
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  return h ? `${h}h ${m}m` : `${m}m`
 }
 
 /** A tarefa atual: a primeira em andamento ou, sem nenhuma, a primeira pendente. */
@@ -238,7 +256,15 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     const cabeca: unknown[] = [
       linha({ columnGap: 1 }, t(tx.rotuloObjetivo, { color: FEITA }), Box({ flexShrink: 1, children: [t(o.texto, { wrap: 'wrap' })] })),
     ]
-    if (detalhe) cabeca.push(cinza(detalhe))
+    // Linha 1: branch, data de início e o tempo desta sessão
+    cabeca.push(linha({ flexWrap: 'wrap' }, ...(detalhe ? [cinza(detalhe)] : []), cinza((detalhe ? ' · ' : '') + duracao(v.minutos))))
+    // Linha 2, só quando há algo: alterações, commits e bloqueadas (em vermelho)
+    const bloqueadas = c.tarefas.filter((x) => x.estado === 'bloqueada').length
+    const extras: unknown[] = []
+    if (v.git?.alteracoes) extras.push(cinza(tx.alteracoes(v.git.alteracoes)))
+    if (v.git?.commits) extras.push(cinza(tx.commits(v.git.commits)))
+    if (bloqueadas) extras.push(t(tx.bloqueadas(bloqueadas), { color: 'error' }))
+    if (extras.length) cabeca.push(linha({ flexWrap: 'wrap' }, ...extras.flatMap((x, i) => (i === 0 ? [x] : [cinza(' · '), x]))))
     if (total > 0) {
       const tamanho = tamanhoBarra(v.largura, feitas, total)
       const cheias = Math.max(0, Math.min(tamanho, v.barra))

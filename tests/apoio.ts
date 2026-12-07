@@ -46,7 +46,10 @@ export function sessao(on, id = 'eu', cwd = '/work') {
 }
 
 /** Git falso. `repo: false` simula pasta sem git; `ausente: true`, git não instalado. */
-export function git(on, o: { repo?: boolean; ausente?: boolean; branch?: string } = {}) {
+export function git(
+  on,
+  o: { repo?: boolean; ausente?: boolean; branch?: string; status?: string; commits?: number; chamadas?: string[] } = {},
+) {
   const repo = o.repo ?? true
   on('process.run', ($, e) => {
     if (o.ausente) return { deny: 'git não encontrado' }
@@ -57,6 +60,9 @@ export function git(on, o: { repo?: boolean; ausente?: boolean; branch?: string 
     if (args === 'git rev-parse --is-inside-work-tree') return ok('true\n')
     if (args === 'git rev-parse --show-toplevel') return ok('/work\n')
     if (args === 'git branch --show-current') return ok((o.branch ?? '') + '\n')
+    o.chamadas?.push(args)
+    if (args === 'git status --porcelain') return ok(o.status ?? '')
+    if (args.startsWith('git rev-list --count --since=')) return ok(String(o.commits ?? 0) + '\n')
     return falha
   })
 }

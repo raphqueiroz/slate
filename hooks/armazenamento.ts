@@ -75,6 +75,17 @@ export async function gravarSessao(io: Io, s: { caminho: string; conteudo: strin
   return caminho
 }
 
+export type InfoGit = { alteracoes: number; commits: number }
+
+/** Quantos arquivos têm alterações não commitadas e quantos commits há desde o dia `desde` (AAAA-MM-DD). */
+export async function lerInfoGit(io: Io, desde?: string): Promise<InfoGit | undefined> {
+  const status = await rodarGit(io, ['status', '--porcelain'])
+  if (status === undefined) return undefined
+  const alteracoes = status ? status.split('\n').filter((l) => l.trim() !== '').length : 0
+  const contagem = desde ? await rodarGit(io, ['rev-list', '--count', `--since=${desde}T00:00:00`, 'HEAD']) : undefined
+  return { alteracoes, commits: Number(contagem) || 0 }
+}
+
 export async function lerBranch(io: Io): Promise<string | undefined> {
   return (await rodarGit(io, ['branch', '--show-current'])) || undefined
 }
