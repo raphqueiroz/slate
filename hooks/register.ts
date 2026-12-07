@@ -548,19 +548,19 @@ export function register(on, options) {
 
   on('command.run', { command: 'nota' }, async ($, e) => {
     if (!e.args.trim()) return toast($, SEM_TEXTO)
-    const r = await tratarFerramenta(criarIo($), 'backlog_adicionar', { texto: e.args }, await criarCtx($))
+    const r = await tratarFerramenta(criarIo($), 'backlog_add', { text: e.args }, await criarCtx($))
     return toast($, r.startsWith('Erro: ') ? r.slice(6) : '💡 Guardado no backlog')
   })
 
   on('command.run', { command: 'tarefa' }, async ($, e) => {
     if (!e.args.trim()) return toast($, SEM_TEXTO)
-    const r = await tratarFerramenta(criarIo($), 'tarefas_adicionar', { textos: [e.args] }, await criarCtx($))
+    const r = await tratarFerramenta(criarIo($), 'tasks_add', { texts: [e.args] }, await criarCtx($))
     return toast($, r.startsWith('Erro: ') ? r.slice(6) : '✚ Tarefa adicionada')
   })
 
   on('command.run', { command: 'objetivo' }, async ($, e) => {
     if (!e.args.trim()) return toast($, SEM_TEXTO)
-    const r = await tratarFerramenta(criarIo($), 'objetivo', { texto: e.args }, await criarCtx($))
+    const r = await tratarFerramenta(criarIo($), 'goal', { text: e.args }, await criarCtx($))
     return r.startsWith('Erro: ') ? toast($, r.slice(6)) : { text: r }
   })
 

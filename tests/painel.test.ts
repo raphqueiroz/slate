@@ -258,8 +258,8 @@ test('objetivo aberto de antes: fechar grava a sessão e limpa o objetivo', asyn
 test('a pergunta da sessão anterior some quando o objetivo muda por outro caminho', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nantigo\n' } })
   expect(await ui.find({ key: 'continuar' })).toBeDefined()
-  await $.tool.call({ tool: 'mcp__caderno__fechar', resumo: 'r' })
-  await $.tool.call({ tool: 'mcp__caderno__objetivo', texto: 'novo' })
+  await $.tool.call({ tool: 'mcp__caderno__end', summary: 'r' })
+  await $.tool.call({ tool: 'mcp__caderno__goal', text: 'novo' })
   await ui.unmount()
   const ui2 = await $.ui.mount(PANE)
   expect(await ui2.find({ type: 'Text', text: exato('novo') })).toBeDefined()
@@ -1248,14 +1248,14 @@ test('som: um tique a cada tarefa feita e um acorde quando todas terminam', asyn
   expect(sons).toEqual(['sons/tique.wav'])
   await ui.press({ key: 't-1' })
   expect(sons).toEqual(['sons/tique.wav'])
-  await $.tool.call({ tool: 'mcp__caderno__tarefa_marcar', numero: 1, estado: 'feita' })
-  await $.tool.call({ tool: 'mcp__caderno__tarefa_marcar', numero: 2, estado: 'feita' })
+  await $.tool.call({ tool: 'mcp__caderno__task_mark', number: 1, state: 'done' })
+  await $.tool.call({ tool: 'mcp__caderno__task_mark', number: 2, state: 'done' })
   expect(sons).toEqual(['sons/tique.wav', 'sons/tique.wav', 'sons/acorde.wav'])
 })
 
 test('som: um acorde quando a sessão fecha', async ($, on) => {
   const { sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
-  await $.tool.call({ tool: 'mcp__caderno__fechar', resumo: 'r' })
+  await $.tool.call({ tool: 'mcp__caderno__end', summary: 'r' })
   expect(sons).toEqual(['sons/acorde.wav'])
 })
 

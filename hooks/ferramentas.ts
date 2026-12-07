@@ -18,66 +18,68 @@ export type CtxFerramenta = { somenteLeitura: boolean; versionar: boolean; agora
 
 export const SO_LEITURA = 'O caderno está aberto em outra sessão; aqui ele é só leitura.'
 
-const ESTADOS: Estado[] = ['pendente', 'andamento', 'feita', 'bloqueada']
+// Os estados como as ferramentas os nomeiam (em inglês), e o estado interno de cada um
+const ESTADOS: Record<string, Estado> = { pending: 'pendente', in_progress: 'andamento', done: 'feita', blocked: 'bloqueada' }
+const NOMES_ESTADOS = Object.keys(ESTADOS)
 
 export const FERRAMENTAS = [
   {
-    name: 'ler',
-    description: 'Lê o caderno do projeto (objetivo da sessão, tarefas, backlog e histórico) em markdown.',
+    name: 'read',
+    description: "Reads the project's slate (session goal, tasks, backlog, notes and history) as markdown.",
     inputSchema: { type: 'object', properties: {} },
     isDeferred: false,
   },
   {
-    name: 'objetivo',
+    name: 'goal',
     description:
-      'Registra o objetivo desta sessão. Use quando o Raph disser qual é o objetivo, ou escolher um item do backlog. Só funciona se não houver objetivo ativo.',
-    inputSchema: { type: 'object', properties: { texto: { type: 'string' } }, required: ['texto'] },
+      'Sets the goal of this session. Use it when the user says what the goal is, or picks a backlog item. Works only when no goal is active.',
+    inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] },
     isDeferred: false,
   },
   {
-    name: 'tarefas_adicionar',
-    description: 'Use quando um plano for aprovado: registre cada passo como tarefa, na ordem. Também serve para acrescentar tarefas do objetivo atual.',
+    name: 'tasks_add',
+    description: 'Use it when a plan is approved: add each step as a task, in order. Also adds tasks to the current goal.',
     inputSchema: {
       type: 'object',
       properties: {
-        textos: { type: 'array', items: { type: 'string' } },
-        detalhes: {
+        texts: { type: 'array', items: { type: 'string' } },
+        details: {
           type: 'array',
           items: { type: 'string' },
-          description: 'Opcional: um detalhe curto para cada tarefa, na mesma ordem de textos ("" para tarefa sem detalhe).',
+          description: 'Optional: a short detail for each task, in the same order as texts ("" for a task without one).',
         },
       },
-      required: ['textos'],
+      required: ['texts'],
     },
     isDeferred: false,
   },
   {
-    name: 'tarefa_marcar',
-    description: 'Atualiza o estado de uma tarefa pelo número dela (1, 2, 3...): ao começar (andamento), ao terminar (feita) ou ao travar (bloqueada).',
+    name: 'task_mark',
+    description: 'Updates a task by its number (1, 2, 3...): when you start it (in_progress), finish it (done) or get stuck (blocked).',
     inputSchema: {
       type: 'object',
-      properties: { numero: { type: 'integer' }, estado: { type: 'string', enum: ESTADOS } },
-      required: ['numero', 'estado'],
+      properties: { number: { type: 'integer' }, state: { type: 'string', enum: NOMES_ESTADOS } },
+      required: ['number', 'state'],
     },
     isDeferred: false,
   },
   {
-    name: 'backlog_adicionar',
-    description: 'Guarda no backlog uma ideia, um assunto para discutir ou algo fora do objetivo da sessão. Itens do backlog não são executados.',
+    name: 'backlog_add',
+    description: 'Saves an idea, a topic to discuss, or anything outside the session goal to the backlog. Backlog items are not worked on.',
     inputSchema: {
       type: 'object',
-      properties: { texto: { type: 'string' }, detalhe: { type: 'string', description: 'Opcional: um detalhe curto da ideia.' } },
-      required: ['texto'],
+      properties: { text: { type: 'string' }, detail: { type: 'string', description: 'Optional: a short detail for the idea.' } },
+      required: ['text'],
     },
     isDeferred: false,
   },
   {
-    name: 'fechar',
-    description: 'Fecha a sessão: grava o resumo e as decisões, e devolve ao backlog as tarefas não concluídas. Use quando o Raph pedir para fechar a sessão (/fechar).',
+    name: 'end',
+    description: 'Ends the session: saves the summary and the decisions, and sends unfinished tasks back to the backlog. Use it when the user asks to end the session (/end).',
     inputSchema: {
       type: 'object',
-      properties: { resumo: { type: 'string' }, decisoes: { type: 'array', items: { type: 'string' } } },
-      required: ['resumo'],
+      properties: { summary: { type: 'string' }, decisions: { type: 'array', items: { type: 'string' } } },
+      required: ['summary'],
     },
     isDeferred: false,
   },
@@ -123,37 +125,38 @@ function textoProgresso(c: Caderno): string {
 export async function tratarFerramenta(io: Io, nome: string, args: Record<string, unknown>, ctx: CtxFerramenta): Promise<string> {
   try {
     switch (nome) {
-      case 'ler':
+      case 'read':
         return escreverCaderno(await carregar(io))
-      case 'objetivo': {
+      case 'goal': {
         const branch = await lerBranch(io)
-        const c = await alterar(io, ctx, (c) => definirObjetivo(c, texto(args.texto), hojeLocal(ctx.agoraMs), branch))
+        const c = await alterar(io, ctx, (c) => definirObjetivo(c, texto(args.text), hojeLocal(ctx.agoraMs), branch))
         const sugestao = ehBranchPrincipal(branch) ? ` Sugestão para o Raph: criar a branch ${nomeDeBranch(c.objetivo?.texto ?? '')} antes de começar (pergunte antes de criar).` : ''
         return `Objetivo registrado: "${c.objetivo?.texto}".${sugestao}`
       }
-      case 'tarefas_adicionar': {
-        const textos = Array.isArray(args.textos) ? args.textos.map(texto) : []
+      case 'tasks_add': {
+        const textos = Array.isArray(args.texts) ? args.texts.map(texto) : []
         const n = textos.filter((t) => t.trim() !== '').length
-        const detalhes = Array.isArray(args.detalhes) ? args.detalhes.map(texto) : []
+        const detalhes = Array.isArray(args.details) ? args.details.map(texto) : []
         const c = await alterar(io, ctx, (c) => adicionarTarefas(c, textos, detalhes))
         return `${n} tarefa(s) adicionada(s). ${textoProgresso(c)}`
       }
-      case 'tarefa_marcar': {
-        const numero = Number(args.numero)
-        const estado = texto(args.estado) as Estado
-        if (!ESTADOS.includes(estado)) throw new ErroCaderno(`Estado inválido: "${args.estado}". Use ${ESTADOS.join(', ')}.`)
+      case 'task_mark': {
+        const numero = Number(args.number)
+        const nome = texto(args.state)
+        const estado = Object.hasOwn(ESTADOS, nome) ? ESTADOS[nome] : undefined
+        if (!estado) throw new ErroCaderno(`Estado inválido: "${args.state}". Use ${NOMES_ESTADOS.join(', ')}.`)
         const c = await alterar(io, ctx, (c) => marcarTarefa(c, numero, estado))
-        return `Tarefa ${numero} → ${estado}. ${textoProgresso(c)}`
+        return `Tarefa ${numero} → ${nome}. ${textoProgresso(c)}`
       }
-      case 'backlog_adicionar': {
-        const t = texto(args.texto).trim()
-        const detalhe = args.detalhe === undefined ? undefined : texto(args.detalhe)
+      case 'backlog_add': {
+        const t = texto(args.text).trim()
+        const detalhe = args.detail === undefined ? undefined : texto(args.detail)
         await alterar(io, ctx, (c) => adicionarBacklog(c, t, detalhe))
         return `Guardado no backlog: "${t}".`
       }
-      case 'fechar': {
-        const decisoes = Array.isArray(args.decisoes) ? args.decisoes.map(texto) : []
-        const { caminho, devolvidas } = await fecharEGravar(io, ctx, { resumo: texto(args.resumo), decisoes })
+      case 'end': {
+        const decisoes = Array.isArray(args.decisions) ? args.decisions.map(texto) : []
+        const { caminho, devolvidas } = await fecharEGravar(io, ctx, { resumo: texto(args.summary), decisoes })
         return `Sessão fechada. Resumo em ${caminho}. ${devolvidas} tarefa(s) voltaram ao backlog.`
       }
       default:
