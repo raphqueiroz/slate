@@ -174,7 +174,7 @@ export function fecharSessao(
   const objetivo = c.objetivo
   if (!objetivo) throw new ErroCaderno('Não há objetivo ativo para fechar.')
   const { feitas, total } = progresso(c)
-  const caminho = `caderno/sessoes/${d.hoje}-${slug(objetivo.texto)}.md`
+  const caminho = `slate/sessions/${d.hoje}-${slug(objetivo.texto)}.md`
   const pendentes: Ideia[] = c.tarefas
     .filter((t) => t.estado !== 'feita')
     .map((t) => ({ texto: t.texto, ...(t.detalhe ? { detalhe: t.detalhe } : {}) }))
@@ -185,16 +185,16 @@ export function fecharSessao(
     [
       `# ${objetivo.texto}`,
       [
-        `- Data: ${objetivo.inicio || '?'} → ${d.hoje}`,
+        `- Date: ${objetivo.inicio || '?'} → ${d.hoje}`,
         `- Branch: ${objetivo.branch || '—'}`,
-        `- Tarefas: ${feitas}/${total}`,
+        `- Tasks: ${feitas}/${total}`,
         `- Commits: ${d.commits ?? '—'}`,
       ].join('\n'),
-      ['## Resumo', d.resumo.trim() || '_sem resumo_'].join('\n'),
-      ['## Decisões', ...(decisoes.length > 0 ? decisoes.map((x) => '- ' + x) : ['_nenhuma_'])].join('\n'),
+      ['## Summary', d.resumo.trim() || '_no summary_'].join('\n'),
+      ['## Decisions', ...(decisoes.length > 0 ? decisoes.map((x) => '- ' + x) : ['_none_'])].join('\n'),
       [
-        '## Tarefas',
-        ...(c.tarefas.length > 0 ? c.tarefas.flatMap(linhaTarefa) : ['_(nenhum)_']),
+        '## Tasks',
+        ...(c.tarefas.length > 0 ? c.tarefas.flatMap(linhaTarefa) : ['_(none)_']),
       ].join('\n'),
     ].join('\n\n') + '\n'
 

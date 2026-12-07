@@ -1,4 +1,4 @@
-import { type InfoGit, type Io, assumirTrava, carregar, hojeLocal, lerBranch, lerInfoGit, liberarTrava, renovarTrava } from './armazenamento'
+import { type InfoGit, type Io, assumirTrava, carregar, hojeLocal, migrar, lerBranch, lerInfoGit, liberarTrava, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
 import { lerSessao } from './formato'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
@@ -247,6 +247,8 @@ export function register(on, options) {
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
+    // Um projeto do tempo em que o plugin se chamava caderno ganha o SLATE.md; o antigo fica
+    if (!somenteLeitura) await migrar(io).catch(() => false)
     ultimo = await carregar(io)
     objetivoAnterior = chaveObjetivo(ultimo)
     aba = 'tarefas'

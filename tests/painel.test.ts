@@ -135,7 +135,7 @@ test('sem objetivo: o campo é uma linha simples, com + e um exemplo, sem caixa'
 test('sem objetivo: definir o objetivo mostra o cabeçalho com branch, data e nada por fazer', async ($, on) => {
   const { d, ui } = await abrir($, on)
   await ui.input({ key: 'objetivo', text: 'checkout' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncheckout')
+  expect(ler(d, 'SLATE.md')).toContain('## Goal\ncheckout')
   const titulo = await ui.find({ type: 'Text', text: exato('checkout') })
   expect(titulo).toBeDefined()
   expect(titulo?.props.bold).toBeFalsy()
@@ -196,10 +196,10 @@ test('com objetivo: adicionar tarefa e marcar e desmarcar', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
   expect((await ui.find({ key: 't-1' }))?.text).toBe('○')
   await ui.press({ key: 't-1' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [x] a')
+  expect(ler(d, 'SLATE.md')).toContain('- [x] a')
   expect((await ui.find({ key: 't-1' }))?.text).toBe('●')
   await ui.press({ key: 't-1' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] a')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] a')
 })
 
 test('as feitas começam escondidas; Show done mostra e Hide done esconde de novo', async ($, on) => {
@@ -248,10 +248,10 @@ test('objetivo aberto de antes: fechar grava a sessão e limpa o objetivo', asyn
     arquivos: { 'CADERNO.md': '## Objetivo\nantigo\n<!-- inicio: 2026-12-05 -->\n\n## Tarefas\n- [ ] x\n' },
   })
   await ui.press({ key: 'fechar-anterior' })
-  const md = ler(d, 'CADERNO.md') as string
-  expect(md).toContain('## Objetivo\n_(nenhum)_')
+  const md = ler(d, 'SLATE.md') as string
+  expect(md).toContain('## Goal\n_(none)_')
   expect(md).toContain('## Backlog\n- x')
-  expect(ler(d, 'caderno/sessoes/2026-12-07-antigo.md')).toContain('Fechada sem resumo (a sessão terminou sem /fechar).')
+  expect(ler(d, 'slate/sessions/2026-12-07-antigo.md')).toContain('Fechada sem resumo (a sessão terminou sem /fechar).')
   expect(await ui.find({ key: 'objetivo' })).toBeDefined()
 })
 
@@ -292,7 +292,7 @@ test('backlog vazio: mensagem amigável e o campo de nova ideia', async ($, on) 
 test('guardar uma ideia no backlog', async ($, on) => {
   const { d, ui } = await abrir($, on)
   await ui.input({ key: 'nova-ideia', text: 'cor' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor')
   expect(await ui.find({ type: 'Text', text: exato('cor') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('1') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('No ideas saved yet') })).toBe(undefined)
@@ -302,8 +302,8 @@ test('sem objetivo: um item do backlog vira o objetivo', async ($, on) => {
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- a\n- b\n' } })
   expect((await ui.find({ key: 'b-1' }))?.text).toBe('use as goal')
   await ui.press({ key: 'b-1' })
-  const md = ler(d, 'CADERNO.md') as string
-  expect(md).toContain('## Objetivo\nb')
+  const md = ler(d, 'SLATE.md') as string
+  expect(md).toContain('## Goal\nb')
   expect(md).toContain('## Backlog\n- a\n')
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
 })
@@ -452,14 +452,14 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
   expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBe(undefined)
   expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
   await ui.input({ key: 'detalhe', text: 'Pelo CEP, antes do pagamento.' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > Pelo CEP, antes do pagamento.')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] frete\n  > Pelo CEP, antes do pagamento.')
   // Salvo, o campo fecha e fica só o texto
   expect(await ui.find({ key: 'detalhe' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('Pelo CEP, antes do pagamento.') })).toBeDefined()
   expect((await ui.find({ key: 'editar-detalhe' }))?.props.hotkey).toBe('e')
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark done')
   await ui.press({ key: 'marcar' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [x] frete')
+  expect(ler(d, 'SLATE.md')).toContain('- [x] frete')
   expect(await ui.find({ type: 'Text', text: exato('done') })).toBeDefined()
   expect((await ui.find({ type: 'Text', text: exato('●') }))?.props.color).toBe('success')
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark not done')
@@ -503,7 +503,7 @@ test('abrir uma ideia: detalhe, use as goal e volta à lista', async ($, on) => 
   expect(await ui.find({ type: 'Text', text: exato('Testar o coral.') })).toBeDefined()
   expect((await ui.find({ key: 'usar' }))?.text).toBe('use as goal')
   await ui.press({ key: 'usar' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncor')
+  expect(ler(d, 'SLATE.md')).toContain('## Goal\ncor')
   expect(await ui.find({ key: 'voltar' })).toBe(undefined)
   expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
 })
@@ -512,7 +512,7 @@ test('editar o detalhe de uma ideia', async ($, on) => {
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
   await ui.press({ key: 'abrir-b-0' })
   await ui.input({ key: 'detalhe', text: 'coral' })
-  expect(ler(d, 'CADERNO.md')).toContain('- cor\n  > coral')
+  expect(ler(d, 'SLATE.md')).toContain('- cor\n  > coral')
 })
 
 test('apagar uma ideia pede confirmação', async ($, on) => {
@@ -524,11 +524,11 @@ test('apagar uma ideia pede confirmação', async ($, on) => {
   expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Yes')
   await ui.press({ key: 'apagar-nao' })
   expect(await ui.find({ key: 'apagar-sim' })).toBe(undefined)
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- a\n- b')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- a\n- b')
   await ui.press({ key: 'apagar' })
   await ui.press({ key: 'apagar-sim' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- b')
-  expect(ler(d, 'CADERNO.md')).not.toContain('- a\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- b')
+  expect(ler(d, 'SLATE.md')).not.toContain('- a\n')
   expect(await ui.find({ key: 'voltar' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
 })
@@ -617,7 +617,7 @@ test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.m
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'abrir-t-1' })
   await ui.input({ key: 'detalhe', text: 'pelo CEP\nantes do pagamento' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > pelo CEP\n  > antes do pagamento\n')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] frete\n  > pelo CEP\n  > antes do pagamento\n')
   // a tela do item mostra as duas linhas, e o campo volta com elas para editar
   expect(await ui.find({ type: 'Text', text: exato('pelo CEP\nantes do pagamento') })).toBeDefined()
   await ui.press({ key: 'editar-detalhe' })
@@ -792,12 +792,12 @@ test('apagar uma tarefa pela tela dela, com confirmação; as seguintes descem u
   expect((await ui.find({ key: 'apagar' }))?.props.hotkey).toBe('d')
   await ui.press({ key: 'apagar' })
   // a pergunta ainda não apaga
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] b')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] b')
   await ui.press({ key: 'apagar-nao' })
   expect(await ui.find({ key: 'apagar' })).toBeDefined()
   await ui.press({ key: 'apagar' })
   await ui.press({ key: 'apagar-sim' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Tarefas\n- [ ] a\n- [ ] c\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Tasks\n- [ ] a\n- [ ] c\n')
   // volta para a lista, e "c" agora é a tarefa 2
   expect(await ui.find({ key: 'nova-tarefa' })).toBeDefined()
   expect(await ui.find({ key: 't-3' })).toBe(undefined)
@@ -862,7 +862,7 @@ test('Notes vazia: o campo de várias linhas já aparece, e Enter grava em "## N
   expect((await ui.find({ key: 'notas' }))?.props).toMatchObject({ placeholder: 'Ideas and insights not ready for the backlog…' })
   expect((await ui.find({ key: 'notas' }))?.props.rows).toBeGreaterThanOrEqual(8)
   await ui.input({ key: 'notas', text: 'um insight\noutro' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Notas\num insight\noutro\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Notes\num insight\noutro\n')
   // depois de gravar, mostra o texto e o botão de editar
   expect(await ui.find({ key: 'notas' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('um insight\noutro') })).toBeDefined()
@@ -906,7 +906,7 @@ test('em tela cheia, Notes é um editor livre: Enter quebra a linha e cada tecla
   expect(await ui.find({ key: 'editar-notas' })).toBe(undefined)
   expect((await ui.find({ type: 'Client', key: 'editor-notas' }))?.props.module).toBe('hooks/editor-notas.ts')
   for (const k of ['o', 'i', 'return', 'x']) await ui.key({ key: k, in: 'editor-notas' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Notas\noi\nx\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Notes\noi\nx\n')
 })
 
 test('o editor livre começa com as notas que já existem e continua de onde estão', async ($, on) => {
@@ -915,9 +915,9 @@ test('o editor livre começa com as notas que já existem e continua de onde est
   // sem o teclado, as notas aparecem como texto
   expect(await ui.find({ in: 'editor-notas', text: 'lembrar X' })).toBeDefined()
   for (const k of ['space', 'e', ' ', 'Y']) await ui.key({ key: k, in: 'editor-notas' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Notas\nlembrar X e Y\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Notes\nlembrar X e Y\n')
   await ui.key({ key: 'backspace', in: 'editor-notas' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Notas\nlembrar X e\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Notes\nlembrar X e\n')
 })
 
 test('o cursor do editor aparece com o teclado e some quando outro botão do painel é apertado', async ($, on) => {
@@ -974,8 +974,8 @@ test('Promote leva a ideia para as tarefas, com o detalhe, e volta à lista', as
   expect((await ui.find({ key: 'promover' }))?.props).toMatchObject({ label: 'Promote', hotkey: 'p' })
   expect(await ui.find({ key: 'usar' })).toBe(undefined)
   await ui.press({ key: 'promover' })
-  const md = ler(d, 'CADERNO.md')
-  expect(md).toContain('## Tarefas\n- [ ] a\n- [ ] cor\n  > Testar o coral.\n')
+  const md = ler(d, 'SLATE.md')
+  expect(md).toContain('## Tasks\n- [ ] a\n- [ ] cor\n  > Testar o coral.\n')
   expect(md).toContain('## Backlog\n- outra\n')
   expect(await ui.find({ key: 'voltar' })).toBe(undefined)
   expect(await ui.find({ key: 'abrir-t-2' })).toBeDefined()
@@ -1005,7 +1005,7 @@ test('Rename troca o título da tarefa num campo já preenchido; Enter grava e f
   expect((await ui.find({ key: 'titulo' }))?.props.value).toBe('frete')
   expect(await ui.find({ key: 'renomear' })).toBe(undefined)
   await ui.input({ key: 'titulo', text: 'frete grátis' })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete grátis\n  > Calcular pelo CEP.')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] frete grátis\n  > Calcular pelo CEP.')
   expect(await ui.find({ key: 'titulo' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('frete grátis') })).toBeDefined()
 })
@@ -1015,7 +1015,7 @@ test('Rename também vale para ideias', async ($, on) => {
   await ui.press({ key: 'abrir-b-0' })
   await ui.press({ key: 'renomear' })
   await ui.input({ key: 'titulo', text: 'cor do header' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor do header\n')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor do header\n')
 })
 
 test('Back no meio do Rename descarta o campo', async ($, on) => {

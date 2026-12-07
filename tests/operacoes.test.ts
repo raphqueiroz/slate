@@ -121,22 +121,22 @@ test('fecharSessao devolve pendentes ao backlog e registra histórico', () => {
     objetivo: 'Checkout em 1 passo',
     feitas: 1,
     total: 3,
-    arquivo: 'caderno/sessoes/2026-12-07-checkout-em-1-passo.md',
+    arquivo: 'slate/sessions/2026-12-07-checkout-em-1-passo.md',
   })
   expect(caderno.objetivo).toBe(null)
   expect(caderno.tarefas).toEqual([])
-  expect(sessao.caminho).toBe('caderno/sessoes/2026-12-07-checkout-em-1-passo.md')
-  expect(sessao.conteudo).toContain('# Checkout em 1 passo\n\n- Data: 2026-12-05 → 2026-12-07\n- Branch: feat/checkout\n- Tarefas: 1/3')
-  expect(sessao.conteudo).toContain('## Resumo\nFizemos o resumo.')
-  expect(sessao.conteudo).toContain('## Decisões\n- modal')
-  expect(sessao.conteudo).toContain('## Tarefas\n- [x] feita\n- [ ] pendente\n- [!] travada')
+  expect(sessao.caminho).toBe('slate/sessions/2026-12-07-checkout-em-1-passo.md')
+  expect(sessao.conteudo).toContain('# Checkout em 1 passo\n\n- Date: 2026-12-05 → 2026-12-07\n- Branch: feat/checkout\n- Tasks: 1/3')
+  expect(sessao.conteudo).toContain('## Summary\nFizemos o resumo.')
+  expect(sessao.conteudo).toContain('## Decisions\n- modal')
+  expect(sessao.conteudo).toContain('## Tasks\n- [x] feita\n- [ ] pendente\n- [!] travada')
 })
 
 test('fecharSessao põe a linha nova no topo do histórico e aceita sem decisões', () => {
   const primeira = fecharSessao(comObjetivo(), { resumo: 'r', decisoes: [], hoje: '2026-12-06' }).caderno
   const segunda = fecharSessao(definirObjetivo(primeira, 'Outro', '2026-12-07'), { resumo: 'r', decisoes: [], hoje: '2026-12-07' })
   expect(segunda.caderno.historico.map((h) => h.objetivo)).toEqual(['Outro', 'Checkout em 1 passo'])
-  expect(segunda.sessao.conteudo).toContain('## Decisões\n_nenhuma_')
+  expect(segunda.sessao.conteudo).toContain('## Decisions\n_none_')
   expect(segunda.sessao.conteudo).toContain('- Branch: —')
 })
 
@@ -250,7 +250,19 @@ test('renomear tarefa e ideia troca só o título; vazio é recusado', () => {
 
 test('fecharSessao grava os commits da sessão; sem git, grava um traço', () => {
   const com = fecharSessao(comObjetivo(), { resumo: 'r', decisoes: [], hoje: '2026-12-07', commits: 3 })
-  expect(com.sessao.conteudo).toContain('- Tarefas: 0/0\n- Commits: 3\n')
+  expect(com.sessao.conteudo).toContain('- Tasks: 0/0\n- Commits: 3\n')
   const sem = fecharSessao(comObjetivo(), { resumo: 'r', decisoes: [], hoje: '2026-12-07' })
   expect(sem.sessao.conteudo).toContain('- Commits: —\n')
+})
+
+test('Slate: a sessão fechada vai para slate/sessions/, em inglês', () => {
+  const c = adicionarTarefas(comObjetivo(), ['a'])
+  const { sessao, caderno } = fecharSessao(c, { resumo: '', decisoes: [], hoje: '2026-12-07', commits: 1 })
+  expect(sessao.caminho.startsWith('slate/sessions/2026-12-07-')).toBe(true)
+  expect(caderno.historico[0].arquivo).toBe(sessao.caminho)
+  expect(sessao.conteudo).toContain('- Date: ')
+  expect(sessao.conteudo).toContain('- Tasks: 0/1\n- Commits: 1\n')
+  expect(sessao.conteudo).toContain('## Summary\n_no summary_')
+  expect(sessao.conteudo).toContain('## Decisions\n_none_')
+  expect(sessao.conteudo).toContain('## Tasks\n- [ ] a')
 })

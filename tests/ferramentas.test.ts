@@ -37,7 +37,7 @@ test('session.start registra as seis ferramentas', async ($, on) => {
 test('objetivo registra e grava com branch e data', async ($, on) => {
   const { d } = await iniciar($, on)
   expect(await chamar($, 'objetivo', { texto: 'checkout' })).toBe('Objetivo registrado: "checkout".')
-  expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncheckout\n<!-- inicio: 2026-12-07 · branch: feat/checkout -->')
+  expect(ler(d, 'SLATE.md')).toContain('## Goal\ncheckout\n<!-- started: 2026-12-07 · branch: feat/checkout -->')
 })
 
 test('tarefas_adicionar e tarefa_marcar informam o progresso', async ($, on) => {
@@ -45,7 +45,7 @@ test('tarefas_adicionar e tarefa_marcar informam o progresso', async ($, on) => 
   await chamar($, 'objetivo', { texto: 'checkout' })
   expect(await chamar($, 'tarefas_adicionar', { textos: ['a', 'b'] })).toBe('2 tarefa(s) adicionada(s). Progresso: 0/2.')
   expect(await chamar($, 'tarefa_marcar', { numero: 1, estado: 'feita' })).toBe('Tarefa 1 → feita. Progresso: 1/2.')
-  expect(ler(d, 'CADERNO.md')).toContain('- [x] a\n- [ ] b')
+  expect(ler(d, 'SLATE.md')).toContain('- [x] a\n- [ ] b')
 })
 
 test('tarefa inexistente vira resultado de erro, sem lançar', async ($, on) => {
@@ -63,7 +63,7 @@ test('ler devolve o caderno', async ($, on) => {
 test('backlog_adicionar guarda', async ($, on) => {
   const { d } = await iniciar($, on)
   expect(await chamar($, 'backlog_adicionar', { texto: 'cor do header' })).toBe('Guardado no backlog: "cor do header".')
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor do header')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor do header')
 })
 
 test('fechar grava a sessão, o histórico e devolve pendentes', async ($, on) => {
@@ -72,20 +72,20 @@ test('fechar grava a sessão, o histórico e devolve pendentes', async ($, on) =
   await chamar($, 'tarefas_adicionar', { textos: ['a', 'b'] })
   await chamar($, 'tarefa_marcar', { numero: 1, estado: 'feita' })
   expect(await chamar($, 'fechar', { resumo: 'Fizemos a.', decisoes: ['modal'] })).toBe(
-    'Sessão fechada. Resumo em caderno/sessoes/2026-12-07-checkout.md. 1 tarefa(s) voltaram ao backlog.',
+    'Sessão fechada. Resumo em slate/sessions/2026-12-07-checkout.md. 1 tarefa(s) voltaram ao backlog.',
   )
-  expect(ler(d, 'caderno/sessoes/2026-12-07-checkout.md')).toContain('## Decisões\n- modal')
-  const md = ler(d, 'CADERNO.md') as string
-  expect(md).toContain('## Objetivo\n_(nenhum)_')
+  expect(ler(d, 'slate/sessions/2026-12-07-checkout.md')).toContain('## Decisions\n- modal')
+  const md = ler(d, 'SLATE.md') as string
+  expect(md).toContain('## Goal\n_(none)_')
   expect(md).toContain('## Backlog\n- b')
-  expect(md).toContain('- 2026-12-07 · checkout · 1/2 · caderno/sessoes/2026-12-07-checkout.md')
+  expect(md).toContain('- 2026-12-07 · checkout · 1/2 · slate/sessions/2026-12-07-checkout.md')
 })
 
 test('fechar duas vezes no mesmo dia aponta o histórico para o arquivo -2', async ($, on) => {
-  const { d } = await iniciar($, on, { arquivos: { 'caderno/sessoes/2026-12-07-checkout.md': 'antigo' } })
+  const { d } = await iniciar($, on, { arquivos: { 'slate/sessions/2026-12-07-checkout.md': 'antigo' } })
   await chamar($, 'objetivo', { texto: 'checkout' })
   await chamar($, 'fechar', { resumo: 'r' })
-  expect(ler(d, 'CADERNO.md')).toContain('· caderno/sessoes/2026-12-07-checkout-2.md')
+  expect(ler(d, 'SLATE.md')).toContain('· slate/sessions/2026-12-07-checkout-2.md')
 })
 
 test('sessão só leitura recusa alterações e não grava', async ($, on) => {
@@ -93,7 +93,7 @@ test('sessão só leitura recusa alterações e não grava', async ($, on) => {
   expect(await chamar($, 'backlog_adicionar', { texto: 'x' })).toBe(
     'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
   )
-  expect(ler(d, 'CADERNO.md')).toBe(undefined)
+  expect(ler(d, 'SLATE.md')).toBe(undefined)
 })
 
 test('ao fim da sessão a trava é solta e outra sessão pode escrever', async ($, on) => {
@@ -112,7 +112,7 @@ test('sessão só leitura passa a escrever quando a dona solta a trava', async (
   )
   kv.set('trava:/work', null)
   expect(await chamar($, 'backlog_adicionar', { texto: 'y' })).toBe('Guardado no backlog: "y".')
-  expect(ler(d, 'CADERNO.md')).toContain('- y')
+  expect(ler(d, 'SLATE.md')).toContain('- y')
   expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
 })
 
@@ -137,13 +137,13 @@ test('tarefas_adicionar aceita detalhes, na mesma ordem dos textos', async ($, o
   const { d } = await iniciar($, on)
   await chamar($, 'objetivo', { texto: 'checkout' })
   await chamar($, 'tarefas_adicionar', { textos: ['a', 'b'], detalhes: ['da'] })
-  expect(ler(d, 'CADERNO.md')).toContain('- [ ] a\n  > da\n- [ ] b\n')
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] a\n  > da\n- [ ] b\n')
 })
 
 test('backlog_adicionar aceita um detalhe', async ($, on) => {
   const { d } = await iniciar($, on)
   await chamar($, 'backlog_adicionar', { texto: 'cor', detalhe: 'coral' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor\n  > coral')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor\n  > coral')
 })
 
 test('as ferramentas dizem que o detalhe é opcional', () => {

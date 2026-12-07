@@ -9,13 +9,23 @@ export const CADERNO_VAZIO: Caderno = Object.freeze({
   extras: '',
 }) as Caderno
 
-const NENHUM = '_(nenhum)_'
+// O que se grava numa seção vazia; o antigo, em português, também é lido
+const NENHUM = '_(none)_'
+const VAZIOS = new Set([NENHUM, '_(nenhum)_'])
 
 export const MARCADOR: Record<Estado, string> = { pendente: ' ', andamento: '~', feita: 'x', bloqueada: '!' }
 
 const ESTADO_DO_MARCADOR: Record<string, Estado> = { ' ': 'pendente', '~': 'andamento', x: 'feita', X: 'feita', '!': 'bloqueada' }
 
-const SECAO = { objetivo: 'objetivo', tarefas: 'tarefas', backlog: 'backlog', notas: 'notas', historico: 'histórico' } as const
+// Os títulos das seções: o primeiro é o que se grava (Slate, em inglês); os outros, do
+// formato antigo do caderno, em português, continuam sendo lidos.
+const SECAO = {
+  objetivo: ['Goal', 'Objetivo'],
+  tarefas: ['Tasks', 'Tarefas'],
+  backlog: ['Backlog'],
+  notas: ['Notes', 'Notas'],
+  historico: ['History', 'Histórico'],
+} as const
 
 /** Normaliza o título de uma seção para comparar: minúsculas, sem acentos. */
 function chave(titulo: string): string {
@@ -34,7 +44,7 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
   const meta: Record<string, string> = {}
   for (const linha of linhas) {
     const t = linha.trim()
-    if (t === '' || t === NENHUM) continue
+    if (t === '' || VAZIOS.has(t)) continue
     const comentario = /^<!--(.*)-->$/.exec(t)
     if (comentario) {
       for (const parte of comentario[1].split('·')) {
@@ -46,7 +56,7 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
     texto = texto === '' ? t : texto + ' ' + t
   }
   if (texto === '') return null
-  const objetivo: Objetivo = { texto, inicio: meta.inicio ?? '' }
+  const objetivo: Objetivo = { texto, inicio: meta.started ?? meta.inicio ?? '' }
   if (meta.branch) objetivo.branch = meta.branch
   return objetivo
 }
@@ -60,7 +70,7 @@ function itens(linhas: string[]): Ideia[] {
   let continua = false
   for (const linha of linhas) {
     const t = linha.trim()
-    if (t === '' || t === NENHUM) {
+    if (t === '' || VAZIOS.has(t)) {
       continua = false
       continue
     }
@@ -113,6 +123,12 @@ function lerHistorico(linhas: string[]): LinhaHistorico[] {
   return saida
 }
 
+/** Qual seção conhecida um título é, em inglês ou em português; undefined para as outras. */
+function qualSecao(titulo: string): keyof typeof SECAO | undefined {
+  const k = chave(titulo)
+  return (Object.keys(SECAO) as (keyof typeof SECAO)[]).find((s) => SECAO[s].some((nome) => chave(nome) === k))
+}
+
 export function lerCaderno(md: string): Caderno {
   const secoes: { titulo: string; linhas: string[] }[] = []
   const topo: string[] = []
@@ -120,30 +136,30 @@ export function lerCaderno(md: string): Caderno {
     const titulo = /^##\s+(.*)$/.exec(linha)
     if (titulo) secoes.push({ titulo: titulo[1].trim(), linhas: [] })
     else if (secoes.length > 0) secoes[secoes.length - 1].linhas.push(linha)
-    else if (!/^#\s+Caderno\s*$/i.test(linha.trim())) topo.push(linha)
+    else if (!/^#\s+(Caderno|Slate)\s*$/i.test(linha.trim())) topo.push(linha)
   }
   // Texto escrito antes da primeira seção vai para as notas, depois do que já estava lá.
-  if (topo.some((l) => l.trim() !== '')) secoes.push({ titulo: 'Notas', linhas: topo })
+  if (topo.some((l) => l.trim() !== '')) secoes.push({ titulo: 'Notes', linhas: topo })
 
   const caderno: Caderno = { objetivo: null, tarefas: [], backlog: [], historico: [], notas: '', extras: '' }
   const extras: string[] = []
   for (const secao of secoes) {
-    switch (chave(secao.titulo)) {
-      case chave(SECAO.objetivo):
+    switch (qualSecao(secao.titulo)) {
+      case 'objetivo':
         caderno.objetivo = lerObjetivo(secao.linhas)
         break
-      case chave(SECAO.tarefas):
+      case 'tarefas':
         caderno.tarefas = lerTarefas(secao.linhas)
         break
-      case chave(SECAO.backlog):
+      case 'backlog':
         caderno.backlog = itens(secao.linhas)
         break
-      case chave(SECAO.notas): {
+      case 'notas': {
         const texto = semFimEmBranco(secao.linhas).join('\n')
         if (texto) caderno.notas = caderno.notas ? caderno.notas + '\n\n' + texto : texto
         break
       }
-      case chave(SECAO.historico):
+      case 'historico':
         caderno.historico = lerHistorico(secao.linhas)
         break
       default:
@@ -157,7 +173,7 @@ export function lerCaderno(md: string): Caderno {
 function escreverObjetivo(o: Objetivo | null): string[] {
   if (!o) return [NENHUM]
   const meta: string[] = []
-  if (o.inicio) meta.push('inicio: ' + o.inicio)
+  if (o.inicio) meta.push('started: ' + o.inicio)
   if (o.branch) meta.push('branch: ' + o.branch)
   return meta.length > 0 ? [o.texto, '<!-- ' + meta.join(' · ') + ' -->'] : [o.texto]
 }
@@ -173,13 +189,13 @@ export function linhaTarefa(t: Tarefa): string[] {
 
 export function escreverCaderno(c: Caderno): string {
   const blocos = [
-    '# Caderno',
-    ['## Objetivo', ...escreverObjetivo(c.objetivo)].join('\n'),
-    ['## Tarefas', ...lista(c.tarefas.flatMap(linhaTarefa))].join('\n'),
+    '# Slate',
+    ['## Goal', ...escreverObjetivo(c.objetivo)].join('\n'),
+    ['## Tasks', ...lista(c.tarefas.flatMap(linhaTarefa))].join('\n'),
     ['## Backlog', ...lista(c.backlog.flatMap((b) => comDetalhe('- ' + b.texto, b.detalhe)))].join('\n'),
-    ...((c.notas ?? '').trim() ? ['## Notas\n' + c.notas.trim()] : []),
+    ...((c.notas ?? '').trim() ? ['## Notes\n' + c.notas.trim()] : []),
     [
-      '## Histórico',
+      '## History',
       ...lista(
         c.historico.map((h) =>
           ['- ' + h.data, h.objetivo, `${h.feitas}/${h.total}`, ...(h.arquivo ? [h.arquivo] : [])].join(' · '),
@@ -191,7 +207,7 @@ export function escreverCaderno(c: Caderno): string {
   return blocos.join('\n\n') + '\n'
 }
 
-/** Lê o arquivo que o /fechar grava (caderno/sessoes/…md) para mostrar a sessão no History. */
+/** Lê o arquivo que o /end grava (slate/sessions/…md, ou o antigo caderno/sessoes/…md) para o History. */
 export function lerSessao(md: string): DadosSessao {
   const linhas = md.replace(/\r\n?/g, '\n').split('\n')
   const secoes: Record<string, string[]> = {}
@@ -207,7 +223,7 @@ export function lerSessao(md: string): DadosSessao {
   }
   const dados: DadosSessao = { resumo: '', decisoes: [], tarefas: [] }
   for (const l of cabeca) {
-    const data = /^- Data:\s*(\S+)\s*→\s*(\S+)/.exec(l)
+    const data = /^- (?:Date|Data):\s*(\S+)\s*→\s*(\S+)/.exec(l)
     if (data) {
       if (data[1] !== '?') dados.inicio = data[1]
       dados.fim = data[2]
@@ -217,11 +233,13 @@ export function lerSessao(md: string): DadosSessao {
     const commits = /^- Commits:\s*(\d+)\s*$/.exec(l)
     if (commits) dados.commits = Number(commits[1])
   }
-  const resumo = semFimEmBranco(secoes[chave('Resumo')] ?? []).join('\n')
-  if (resumo !== '_sem resumo_') dados.resumo = resumo
-  dados.decisoes = (secoes[chave('Decisões')] ?? []).filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim())
+  // Cada seção em inglês (Slate) ou em português (o formato antigo)
+  const secao = (...nomes: string[]) => nomes.map((n) => secoes[chave(n)]).find(Boolean) ?? []
+  const resumo = semFimEmBranco(secao('Summary', 'Resumo')).join('\n')
+  if (resumo !== '_no summary_' && resumo !== '_sem resumo_') dados.resumo = resumo
+  dados.decisoes = secao('Decisions', 'Decisões').filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim())
   // As tarefas têm o mesmo formato das do caderno: o mesmo leitor serve
-  dados.tarefas = lerCaderno(['## Tarefas', ...(secoes[chave('Tarefas')] ?? [])].join('\n')).tarefas
+  dados.tarefas = lerCaderno(['## Tasks', ...secao('Tasks', 'Tarefas')].join('\n')).tarefas
   // Campos ausentes ficam de fora, para a comparação ficar limpa
   return Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== undefined)) as DadosSessao
 }

@@ -51,28 +51,28 @@ test('registra os cinco comandos; /caderno, /nota e /tarefa rodam durante o turn
 test('/nota guarda no backlog e avisa por toast', async ($, on) => {
   const { d, toasts } = await iniciar($, on)
   expect(await rodar($, 'nota', 'cor do header')).toEqual({})
-  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor do header')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- cor do header')
   expect(toasts).toEqual(['💡 Guardado no backlog'])
 })
 
 test('/nota sem texto só explica, sem mudar nada', async ($, on) => {
   const { d, toasts } = await iniciar($, on)
   await rodar($, 'nota', '   ')
-  expect(ler(d, 'CADERNO.md')).toBe(undefined)
+  expect(ler(d, 'SLATE.md')).toBe(undefined)
   expect(toasts).toEqual(['Escreva o texto depois do comando, por exemplo /nota cor do header'])
 })
 
 test('/tarefa adiciona uma tarefa', async ($, on) => {
   const { d, toasts } = await iniciar($, on, COM_OBJETIVO)
   await rodar($, 'tarefa', 'a')
-  expect(ler(d, 'CADERNO.md')).toContain('## Tarefas\n- [ ] a')
+  expect(ler(d, 'SLATE.md')).toContain('## Tasks\n- [ ] a')
   expect(toasts).toEqual(['✚ Tarefa adicionada'])
 })
 
 test('/objetivo registra e responde em texto', async ($, on) => {
   const { d } = await iniciar($, on)
   expect(await rodar($, 'objetivo', 'checkout')).toEqual({ text: 'Objetivo registrado: "checkout".' })
-  expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncheckout')
+  expect(ler(d, 'SLATE.md')).toContain('## Goal\ncheckout')
 })
 
 test('/objetivo com objetivo ativo avisa por toast', async ($, on) => {

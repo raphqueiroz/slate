@@ -18,7 +18,9 @@ export type Io = {
   cwd(): Promise<string>
 }
 
-export const CAMINHO = 'CADERNO.md'
+export const CAMINHO = 'SLATE.md'
+/** O arquivo do formato antigo, quando o plugin se chamava caderno: só lido, nunca alterado. */
+export const CAMINHO_ANTIGO = 'CADERNO.md'
 const TRAVA_EXPIRA_MS = 30 * 60 * 1000
 
 /** A data AAAA-MM-DD no fuso local da máquina. */
@@ -39,19 +41,28 @@ async function rodarGit(io: Io, args: string[]): Promise<string | undefined> {
 }
 
 export async function carregar(io: Io): Promise<Caderno> {
-  if (!(await io.existe(CAMINHO))) return { ...CADERNO_VAZIO, tarefas: [], backlog: [], historico: [] }
-  return lerCaderno(await io.ler(CAMINHO))
+  if (await io.existe(CAMINHO)) return lerCaderno(await io.ler(CAMINHO))
+  // Sem SLATE.md, um projeto antigo ainda tem o CADERNO.md: lê dele até a primeira gravação
+  if (await io.existe(CAMINHO_ANTIGO)) return lerCaderno(await io.ler(CAMINHO_ANTIGO))
+  return { ...CADERNO_VAZIO, tarefas: [], backlog: [], historico: [] }
+}
+
+/** Escreve o SLATE.md a partir do CADERNO.md antigo, uma vez; o antigo fica como está. */
+export async function migrar(io: Io): Promise<boolean> {
+  if ((await io.existe(CAMINHO)) || !(await io.existe(CAMINHO_ANTIGO))) return false
+  await io.escrever(CAMINHO, escreverCaderno(lerCaderno(await io.ler(CAMINHO_ANTIGO))))
+  return true
 }
 
 async function garantirGitignore(io: Io): Promise<void> {
   if ((await rodarGit(io, ['rev-parse', '--is-inside-work-tree'])) !== 'true') return
   const raiz = await rodarGit(io, ['rev-parse', '--show-toplevel'])
   if (!raiz) return
-  // Caminhos a partir da raiz do repositório: só o caderno desta pasta, e não
-  // qualquer outra pasta "caderno" do projeto.
+  // Caminhos a partir da raiz do repositório: só o slate desta pasta, e não
+  // qualquer outra pasta "slate" do projeto.
   const cwd = await io.cwd()
   const pasta = cwd.startsWith(raiz) ? cwd.slice(raiz.length).replace(/\/+$/, '') : ''
-  const linhas = [`${pasta}/${CAMINHO}`, `${pasta}/caderno/`]
+  const linhas = [`${pasta}/${CAMINHO}`, `${pasta}/slate/`]
   const caminho = raiz + '/.gitignore'
   const atual = (await io.existe(caminho)) ? await io.ler(caminho) : ''
   const presentes = new Set(atual.split('\n').map((l) => l.trim()))
