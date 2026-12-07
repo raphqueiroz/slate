@@ -34,8 +34,8 @@ const PAINEL = 'slate'
 const ABRIR = { id: PAINEL, title: 'Slate', columns: 40, backgroundColor: 'transparent' }
 // Os campos de digitar: com um deles em foco, as letras não viram atalhos.
 const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe', 'notas', 'titulo'])
-const SOM_TIQUE = 'sons/tique.wav'
-const SOM_ACORDE = 'sons/acorde.wav'
+const SOM_TIQUE = 'sounds/tick.wav'
+const SOM_ACORDE = 'sounds/chord.wav'
 // Movimento: o brilho da tarefa feita, os passos da barra e o pulso do marcador.
 const BRILHO_MS = 1000
 const PASSO_BARRA_MS = 80

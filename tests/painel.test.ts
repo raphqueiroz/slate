@@ -1184,18 +1184,18 @@ test('som: um tique a cada tarefa feita e um acorde quando todas terminam', asyn
   const { ui, sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 't-1' })
-  expect(sons).toEqual(['sons/tique.wav'])
+  expect(sons).toEqual(['sounds/tick.wav'])
   await ui.press({ key: 't-1' })
-  expect(sons).toEqual(['sons/tique.wav'])
+  expect(sons).toEqual(['sounds/tick.wav'])
   await $.tool.call({ tool: 'mcp__slate__task_mark', number: 1, state: 'done' })
   await $.tool.call({ tool: 'mcp__slate__task_mark', number: 2, state: 'done' })
-  expect(sons).toEqual(['sons/tique.wav', 'sons/tique.wav', 'sons/acorde.wav'])
+  expect(sons).toEqual(['sounds/tick.wav', 'sounds/tick.wav', 'sounds/chord.wav'])
 })
 
 test('som: um acorde quando a sessão fecha', async ($, on) => {
   const { sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
   await $.tool.call({ tool: 'mcp__slate__end', summary: 'r' })
-  expect(sons).toEqual(['sons/acorde.wav'])
+  expect(sons).toEqual(['sounds/chord.wav'])
 })
 
 test('som desligado pela opção Sons', { options: { sounds: false } }, async ($, on) => {
