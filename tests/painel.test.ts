@@ -142,7 +142,7 @@ test('sem objetivo: definir o objetivo mostra o cabeçalho com branch, data e na
   expect(await ui.find({ type: 'Text', text: exato('feat/x · since Dec 7') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Nothing to do yet') })).toBeDefined()
   expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
-  expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ label: '+', placeholder: 'New task…' })
+  expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ placeholder: 'New task…' })
 })
 
 test('sem caixas nem fundos: só uma linha ─, a do rodapé; as seções se separam por espaço', async ($, on) => {
@@ -286,7 +286,7 @@ test('backlog vazio: mensagem amigável e o campo de nova ideia', async ($, on) 
   const { ui } = await abrir($, on)
   expect(await ui.find({ type: 'Text', text: exato('Backlog') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('No ideas saved yet') })).toBeDefined()
-  expect((await ui.find({ key: 'nova-ideia' }))?.props).toMatchObject({ label: '+', placeholder: 'New idea…' })
+  expect((await ui.find({ key: 'nova-ideia' }))?.props).toMatchObject({ placeholder: 'New idea…' })
 })
 
 test('guardar uma ideia no backlog', async ($, on) => {
@@ -595,7 +595,8 @@ test('o campo New task e o Hide done ficam na mesma linha, um em cada ponta', as
   while (k >= 0 && !(todos[k]?.type === 'Box' && todos[k]?.props.justifyContent === 'space-between')) k--
   expect(k).toBeGreaterThanOrEqual(0)
   expect(todos[k]?.props.flexDirection).toBe('row')
-  expect(campo - k).toBeLessThanOrEqual(2)
+  // entre a linha e o campo ficam só a seta ">" e as caixas que a seguram
+  expect(campo - k).toBeLessThanOrEqual(6)
   expect(botao).toBeGreaterThan(campo)
   expect(botao - campo).toBeLessThanOrEqual(2)
 })
@@ -924,6 +925,18 @@ test('em tela cheia e só leitura, Notes mostra o texto, sem editor', async ($, 
   await ui.press({ key: 'aba-notas' })
   expect(await ui.find({ type: 'Client' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
+})
+
+test('New task e New idea começam com ">" na cor dos atalhos, no lugar do "+"', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
+  const todos = await ui.findAll({})
+  for (const key of ['nova-tarefa', 'nova-ideia']) {
+    const i = todos.findIndex((el) => el.key === key)
+    expect(todos[i]?.props.label).toBe(undefined)
+    const seta = todos.slice(0, i).reverse().find((el) => el.type === 'Text')
+    expect(seta?.text).toBe('>')
+    expect(seta?.props.color).toBe('suggestion')
+  }
 })
 
 // --- Cores do tema ---

@@ -73,6 +73,8 @@ type Elementos = { Box; Text; Button; Input; Client }
 
 // Cores do tema do Claude Code: seguem o tema escolhido, sem fundo nem caixas.
 const DESTAQUE = 'claude'
+// A cor em que o Claude Code desenha as teclas dos atalhos (o roxo do rodapé)
+const ACENTO = 'suggestion'
 const FEITA = 'success'
 const SECUNDARIO = 'inactive'
 const LINHA = 'subtle'
@@ -220,6 +222,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // rows a partir de 2: o texto quebra no fim da linha e continua à vista
   const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '', rows = 1) =>
     Box({ marginTop: 1, children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit, ...(rows > 1 ? { rows } : {}) })] })
+  // Os campos de adicionar da lista: um ">" na cor dos atalhos do rodapé, e o campo ao lado
+  const seta = () => Box({ flexShrink: 0, children: [t('>', { color: ACENTO })] })
+  const campoDaLista = (key: string, placeholder: string, onSubmit: (texto: string) => void) =>
+    linha({ columnGap: 1 }, seta(), Box({ flexGrow: 1, flexShrink: 1, children: [Input({ key, placeholder, value: '', submitLabel: '', onSubmit })] }))
   const { feitas, total } = progresso(c)
 
   // Um item aberto: uma tela só com ele, como uma página nova
@@ -333,7 +339,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       saida.push(
         linha(
           { justifyContent: 'space-between', columnGap: 2, marginTop: 1 },
-          Box({ flexGrow: 1, flexShrink: 1, children: [Input({ key: 'nova-tarefa', label: '+', placeholder: tx.novaTarefa, value: '', submitLabel: '', onSubmit: acoes.adicionarTarefa })] }),
+          Box({ flexGrow: 1, flexShrink: 1, children: [campoDaLista('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa)] }),
           ...(botaoFeitas ? [Box({ flexShrink: 0, children: [botaoFeitas] })] : []),
         ),
       )
@@ -365,7 +371,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         ),
       )
     }
-    if (editavel) saida.push(campo('nova-ideia', tx.novaIdeia, acoes.adicionarIdeia))
+    if (editavel) saida.push(Box({ marginTop: 1, children: [campoDaLista('nova-ideia', tx.novaIdeia, acoes.adicionarIdeia)] }))
     return saida
   }
 
