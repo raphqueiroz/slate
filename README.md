@@ -60,7 +60,7 @@ The header shows the goal, the branch, the start date and how long this session 
 
 When a task is done, it glows for a second and the progress bar slides to its new length. Done tasks are shown by default, struck through and gray; "Hide done" (key `h`) hides them, and while they are hidden a task that was just finished disappears only after its glow. After you add a task or an idea, the cursor stays in the same field for the next one. When the panel takes the keyboard, the cursor starts in "New task" (or in the goal field, when there is no goal).
 
-Tapping a task or an idea opens its screen: Back at the top and the actions at the bottom. Rename changes the title; Edit opens the details; on a task, Mark done; on an idea, Promote turns it into a task of this session, with its details, and removes it from the backlog (with no active goal, the idea offers "use as goal" instead). Delete always asks first.
+Tapping a task or an idea opens its screen: Back at the top, the details in the middle and the actions at the bottom. In fullscreen (or in the desktop app) the details use the same free editor as Notes: type directly, Enter starts a new line, every key saves, and Esc gives the keyboard back to the prompt. Outside fullscreen they use a plain field, opened with Edit. Rename changes the title; on a task, Mark done; on an idea, Promote turns it into a task of this session, with its details, and removes it from the backlog. With no active goal, an idea offers "use as goal" instead: its title becomes the goal and the idea stays as the first task, with its details. Delete always asks first.
 
 ### History
 
@@ -128,12 +128,13 @@ The panel is in English, and Claude writes the goal, tasks, ideas and summaries 
 
 ## Details in SLATE.md
 
-The details of a task or idea sit right below it, one `> ` line per line:
+The details of a task or idea are free markdown and sit right below it, one `> ` line per line; a blank line inside them is a `>` on its own:
 
 ```markdown
 ## Tasks
 - [ ] show shipping
   > Calculate from ZIP before checkout.
+  >
   > Free above $100.
 ```
 
