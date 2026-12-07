@@ -17,12 +17,13 @@ function aparar(texto: string): string {
 
 /** O detalhe numa linha só; vazio não vira detalhe. */
 /** Um detalhe limpo: guarda as quebras de linha, tira as linhas vazias e os espaços sobrando. */
+// O detalhe é markdown livre: guarda o recuo e as linhas em branco do meio, e tira
+// os espaços do fim de cada linha e as linhas em branco das pontas.
 function detalheDe(texto?: string): { detalhe?: string } {
-  const d = (texto ?? '')
-    .split('\n')
-    .map(umaLinha)
-    .filter((l) => l !== '')
-    .join('\n')
+  const linhas = (texto ?? '').replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd())
+  while (linhas.length && linhas[0] === '') linhas.shift()
+  while (linhas.length && linhas.at(-1) === '') linhas.pop()
+  const d = linhas.join('\n')
   return d ? { detalhe: d } : {}
 }
 

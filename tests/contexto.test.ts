@@ -251,3 +251,8 @@ test('com objetivo, uma regra pede que a lista de tarefas acompanhe o trabalho d
   )
   expect(montarContexto(CADERNO_VAZIO, {})).not.toContain('Status:')
 })
+
+test('no contexto, as linhas em branco de um detalhe não viram separadores vazios', () => {
+  const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'o', inicio: '' }, tarefas: [{ texto: 'a', estado: 'pendente', detalhe: 'um\n\ndois' }] }
+  expect(montarContexto(c, {})).toContain('1. [ ] a — um / dois')
+})

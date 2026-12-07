@@ -75,11 +75,11 @@ function itens(linhas: string[]): Ideia[] {
       continue
     }
     const ultimo = saida[saida.length - 1]
-    // Uma linha "> " logo abaixo de um item é o detalhe dele
-    const detalhe = /^>\s?(.*)$/.exec(t)
+    // Uma linha "> " logo abaixo de um item é o detalhe dele; ">" sozinho é uma linha em branco
+    const detalhe = /^\s*>(?: ?(.*))?$/.exec(linha)
     if (detalhe && continua && ultimo) {
-      const d = (detalhe[1] ?? '').trim()
-      if (d) ultimo.detalhe = ultimo.detalhe ? ultimo.detalhe + '\n' + d : d
+      const d = (detalhe[1] ?? '').trimEnd()
+      if (d || ultimo.detalhe) ultimo.detalhe = ultimo.detalhe !== undefined ? ultimo.detalhe + '\n' + d : d
       continue
     }
     const m = /^[-*]\s+(.*)$/.exec(t)
@@ -93,7 +93,7 @@ function itens(linhas: string[]): Ideia[] {
 
 /** A linha do item e, quando há detalhe, uma linha "> " para cada linha dele. */
 function comDetalhe(linha: string, detalhe?: string): string[] {
-  return detalhe ? [linha, ...detalhe.split('\n').map((l) => '  > ' + l)] : [linha]
+  return detalhe ? [linha, ...detalhe.split('\n').map((l) => (l ? '  > ' + l : '  >'))] : [linha]
 }
 
 function lerTarefas(linhas: string[]): Tarefa[] {

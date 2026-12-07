@@ -255,6 +255,21 @@ async function agirNotas($: EngineInterface, texto: string) {
   await alterar(criarIo($), await criarCtx($), (c) => definirNotas(c, texto))
 }
 
+// Os editores livres: o das Notes e o do detalhe de cada item (editor-detalhe-t-3, editor-detalhe-b-0)
+const ehEditor = (chave: unknown): chave is string => typeof chave === 'string' && (chave === 'editor-notas' || chave.startsWith('editor-detalhe-'))
+
+// Grava o detalhe que o editor livre de um item postou; um item que já não existe é ignorado.
+async function agirDetalhe($: EngineInterface, chave: string, texto: string) {
+  const m = /^editor-detalhe-([tb])-(\d+)$/.exec(chave)
+  if (!m) return
+  const n = Number(m[2])
+  try {
+    await alterar(criarIo($), await criarCtx($), (c) => (m[1] === 't' ? detalharTarefa(c, n, texto) : detalharIdeia(c, n, texto)))
+  } catch (erro) {
+    if (!(erro instanceof ErroCaderno)) throw erro
+  }
+}
+
 // O teclado foi para outro lugar: o editor de notas deixa de mostrar o cursor.
 function sairDoEditor($: EngineInterface) {
   if (!notasComTeclado) return
@@ -514,19 +529,20 @@ export const register: Register = (on, options) => {
       digitando = agora
       $.ui.invalidate('ui.render')
     }
-    if (e.element !== 'editor-notas') sairDoEditor($)
+    if (!ehEditor(e.element)) sairDoEditor($)
     return next(e)
   }).catch(($, e, next) => next(e))
 
   // Um botão apertado no painel também tira o teclado do editor de notas.
   on('ui.press', { requestId: PAINEL }, async ($, e, next) => {
-    if (e.element !== 'editor-notas') sairDoEditor($)
+    if (!ehEditor(e.element)) sairDoEditor($)
     return next(e)
   })
 
   // O editor livre de notas posta o texto a cada tecla, e { comTeclado } quando pega o teclado.
   on('ui.message', async ($, e, next) => {
-    if (e.element !== 'editor-notas') return next(e)
+    if (!ehEditor(e.element)) return next(e)
+    const chave = e.element
     if (!notasComTeclado) {
       notasComTeclado = true
       digitando = true
@@ -535,7 +551,8 @@ export const register: Register = (on, options) => {
     const dados = e.data as { texto?: unknown } | null
     if (dados && typeof dados.texto === 'string') {
       const texto = dados.texto
-      filaNotas = filaNotas.then(() => agirNotas($, texto)).catch(() => undefined)
+      const gravar = () => (chave === 'editor-notas' ? agirNotas($, texto) : agirDetalhe($, chave, texto))
+      filaNotas = filaNotas.then(gravar).catch(() => undefined)
       await filaNotas
     }
     return next(e)

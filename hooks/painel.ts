@@ -464,8 +464,19 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       Box({ marginTop: 2, children: [titulo(tx.tituloDetalhes, 0)] }),
     )
     const tela = (filhos: unknown[]) => Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
-    // O detalhe aparece uma vez só: o texto com Edit, ou o campo (editando, ou ainda sem detalhe)
-    if (item.detalhe && !v.editandoDetalhe) {
+    // Com cliques, o detalhe usa o editor livre das Notes: Enter quebra a linha e cada tecla grava.
+    // Cada item tem a sua chave, para o editor não levar o texto de um item para outro.
+    if (v.ponteiro) {
+      filhosTela.push(
+        Client({
+          key: `editor-detalhe-${ehTarefa ? 't-' + numero : 'b-' + item.indice}`,
+          module: './editor-notas.ts',
+          props: { texto: item.detalhe ?? '', saidas: v.saidasNotas, painelEmFoco: v.painelEmFoco, exemplo: tx.detalhes },
+          width: '100%',
+        }),
+      )
+    } else if (item.detalhe && !v.editandoDetalhe) {
+      // Sem cliques, o detalhe aparece uma vez só: o texto com Edit, ou o campo (editando, ou ainda sem detalhe)
       filhosTela.push(
         t(item.detalhe, { wrap: 'wrap' }),
       )
@@ -478,7 +489,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
     const botoes: unknown[] = []
     // Edit abre o campo do detalhe; sem detalhe, ou já editando, o campo está à vista
-    if (item.detalhe && !v.editandoDetalhe) {
+    if (item.detalhe && !v.editandoDetalhe && !v.ponteiro) {
       botoes.push(Button({ key: 'editar-detalhe', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarDetalhe }))
     }
     if (!renomeando) botoes.push(Button({ key: 'renomear', label: tx.renomear, plain: true, ...tecla('r'), onPress: acoes.renomear }))

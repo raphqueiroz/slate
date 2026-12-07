@@ -176,10 +176,10 @@ test('detalharTarefa troca o detalhe, e texto vazio tira', () => {
   expect(erroDe(() => detalharTarefa(c, 2, 'x')) instanceof ErroCaderno).toBe(true)
 })
 
-test('detalharTarefa guarda as quebras de linha e tira as linhas vazias e os espaços sobrando', () => {
+test('detalharTarefa guarda o texto como markdown: quebras, recuo e linhas em branco do meio', () => {
   let c = adicionarTarefas(comObjetivo(), ['a'])
   c = detalharTarefa(c, 1, '  primeira   linha \n\n segunda\n')
-  expect(c.tarefas[0]?.detalhe).toBe('primeira linha\nsegunda')
+  expect(c.tarefas[0]?.detalhe).toBe('  primeira   linha\n\n segunda')
 })
 
 test('detalharIdeia troca o detalhe, e texto vazio tira', () => {
@@ -265,4 +265,9 @@ test('Slate: a sessão fechada vai para slate/sessions/, em inglês', () => {
   expect(sessao.conteudo).toContain('## Summary\n_no summary_')
   expect(sessao.conteudo).toContain('## Decisions\n_none_')
   expect(sessao.conteudo).toContain('## Tasks\n- [ ] a')
+})
+
+test('o detalhe mantém linhas em branco do meio e o recuo, e tira as das pontas', () => {
+  const c = detalharTarefa(adicionarTarefas(comObjetivo(), ['a']), 1, '\n\num\n\n  - item\n\n')
+  expect(c.tarefas[0]?.detalhe).toBe('um\n\n  - item')
 })

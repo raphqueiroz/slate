@@ -841,6 +841,33 @@ test('o cursor do editor aparece com o teclado e some quando outro botão do pai
   expect(await cursor()).toBe(false)
 })
 
+test('em tela cheia, o detalhe de uma tarefa usa o editor livre: Enter quebra a linha e cada tecla grava', async ($, on) => {
+  const { d, ui } = await abrir($, on, { telaCheia: true, arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] frete\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ key: 'detalhe' })).toBe(undefined)
+  expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
+  expect((await ui.find({ type: 'Client', key: 'editor-detalhe-t-1' }))?.props.module).toBe('hooks/editor-notas.ts')
+  for (const k of ['a', 'return', 'return', 'b']) await ui.key({ key: k, in: 'editor-detalhe-t-1' })
+  expect(ler(d, 'SLATE.md')).toContain('- [ ] frete\n  > a\n  >\n  > b\n')
+})
+
+test('em tela cheia, o detalhe de uma ideia também usa o editor livre, começando do detalhe que existe', async ($, on) => {
+  const { d, ui } = await abrir($, on, { telaCheia: true, arquivos: { 'CADERNO.md': '## Backlog\n- cor\n  > coral\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect(await ui.find({ in: 'editor-detalhe-b-0', text: 'coral' })).toBeDefined()
+  for (const k of ['space', 'x']) await ui.key({ key: k, in: 'editor-detalhe-b-0' })
+  expect(ler(d, 'SLATE.md')).toContain('- cor\n  > coral x\n')
+})
+
+test('fora da tela cheia, o detalhe continua no campo de antes', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] frete\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ key: 'detalhe' })).toBeDefined()
+  expect(await ui.find({ type: 'Client' })).toBe(undefined)
+})
+
 test('New task e New idea começam com ">" na cor dos atalhos, no lugar do "+"', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
   const todos = await ui.findAll({})

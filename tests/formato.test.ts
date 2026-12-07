@@ -216,3 +216,10 @@ test('Slate: lerSessao lê o arquivo de sessão em inglês', () => {
   const vazio = '# x\n\n- Date: ? → 2026-12-07\n- Branch: —\n- Tasks: 0/0\n- Commits: —\n\n## Summary\n_no summary_\n\n## Decisions\n_none_\n\n## Tasks\n_(none)_\n'
   expect(lerSessao(vazio)).toEqual({ fim: '2026-12-07', resumo: '', decisoes: [], tarefas: [] })
 })
+
+test('um detalhe guarda as linhas em branco do meio, como ">" sozinho', () => {
+  const md = '## Tasks\n- [ ] a\n  > um\n  >\n  > dois\n'
+  const c = lerCaderno(md)
+  expect(c.tarefas[0]?.detalhe).toBe('um\n\ndois')
+  expect(escreverCaderno(c)).toContain('- [ ] a\n  > um\n  >\n  > dois\n')
+})
