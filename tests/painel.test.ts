@@ -418,7 +418,8 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'abrir-t-1' })
-  expect((await ui.find({ key: 'detalhe' }))?.props).toMatchObject({ label: '+', placeholder: 'Details…', value: 'Calcular pelo CEP.' })
+  // Um campo de 4 linhas: o texto longo quebra e continua à vista
+  expect((await ui.find({ key: 'detalhe' }))?.props).toMatchObject({ label: '+', placeholder: 'Details…', value: 'Calcular pelo CEP.', rows: 4 })
   await ui.input({ key: 'detalhe', text: 'Pelo CEP, antes do pagamento.' })
   expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > Pelo CEP, antes do pagamento.')
   expect(await ui.find({ type: 'Text', text: exato('Pelo CEP, antes do pagamento.') })).toBeDefined()
@@ -523,6 +524,14 @@ test('Hide done fica em cinza, alinhado à direita', async ($, on) => {
   const todos = await ui.findAll({})
   const i = todos.findIndex((el) => el.key === 'feitas')
   expect(todos[i - 1]?.props.justifyContent).toBe('flex-end')
+})
+
+test('uma quebra de linha digitada no detalhe vira espaço no CADERNO.md', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] frete\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  await ui.input({ key: 'detalhe', text: 'pelo CEP\nantes do pagamento' })
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > pelo CEP antes do pagamento\n')
 })
 
 // --- Cores do tema ---

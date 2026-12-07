@@ -58,6 +58,8 @@ const SECUNDARIO = 'inactive'
 const LINHA = 'subtle'
 // A margem de cada lado do painel, em colunas.
 export const MARGEM = 5
+// A altura do campo de detalhe, em linhas.
+const LINHAS_DETALHE = 4
 
 /** Quantos traços a barra tem: a largura toda, menos as margens e o " feitas/total". */
 export function tamanhoBarra(largura: number, feitas: number, total: number): number {
@@ -173,8 +175,9 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   const regua = () => Box({ marginTop: 1, children: [t('─'.repeat(Math.max(1, v.largura - 2 * MARGEM)), { color: LINHA })] })
   // Um atalho só vale quando nenhum campo de digitar tem o foco.
   const tecla = (k: string) => (v.digitando ? {} : { hotkey: k })
-  const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '') =>
-    Box({ marginTop: 1, children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit })] })
+  // rows a partir de 2: o texto quebra no fim da linha e continua à vista
+  const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '', rows = 1) =>
+    Box({ marginTop: 1, children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit, ...(rows > 1 ? { rows } : {}) })] })
   const { feitas, total } = progresso(c)
 
   // Um item aberto: uma tela só com ele, como uma página nova
@@ -352,7 +355,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (!editavel) return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })
 
     const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
-    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? ''), regua())
+    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? '', LINHAS_DETALHE), regua())
 
     const botoes: unknown[] = []
     if (ehTarefa) {
