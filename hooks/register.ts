@@ -6,6 +6,7 @@ import {
   adicionarBacklog,
   adicionarTarefas,
   apagarIdeia,
+  apagarTarefa,
   definirObjetivo,
   detalharIdeia,
   detalharTarefa,
@@ -55,7 +56,7 @@ let idioma: Idioma = 'en'
 let objetivoAnterior: string | null = null
 // O que o painel mostra: só a vista, nada disso vai para o CADERNO.md.
 let aba: Aba = 'tarefas'
-let feitasEscondidas = false
+let feitasEscondidas = true
 let digitando = false
 let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
@@ -199,7 +200,7 @@ export function register(on, options) {
     ultimo = await carregar(io)
     objetivoAnterior = chaveObjetivo(ultimo)
     aba = 'tarefas'
-    feitasEscondidas = false
+    feitasEscondidas = true
     digitando = false
     aberto = null
     confirmandoApagar = false
@@ -250,6 +251,13 @@ export function register(on, options) {
         $.ui.toast(erro.message)
       }
     }
+    // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
+    // O próprio pedido não passa pelo hook de foco deste mod, então marca aqui.
+    const focarCampo = (campo: string) => {
+      digitando = CAMPOS.has(campo)
+      $.ui.invalidate('ui.render')
+      return $.ui.focus({ requestId: PAINEL, key: campo }).catch(() => undefined)
+    }
     const comTexto = (fn: (c: Caderno, t: string, d: { hoje: string; branch?: string }) => Caderno) => (t: string) =>
       t.trim() ? agir((c, d) => fn(c, t, d)) : undefined
 
@@ -272,14 +280,26 @@ export function register(on, options) {
       digitando,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
-      adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
-      adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
+      // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
+      adicionarTarefa: async (t) => {
+        await comTexto((c, x) => adicionarTarefas(c, [x]))(t)
+        await focarCampo('nova-tarefa')
+      },
+      adicionarIdeia: async (t) => {
+        await comTexto((c, x) => adicionarBacklog(c, x))(t)
+        await focarCampo('nova-ideia')
+      },
       usarBacklog: (i) => {
         aberto = null
         return agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch))
       },
       detalharTarefa: (n, t) => agir((c) => detalharTarefa(c, n, t)),
       detalharIdeia: (i, t) => agir((c) => detalharIdeia(c, i, t)),
+      apagarTarefa: (n) => {
+        aberto = null
+        confirmandoApagar = false
+        return agir((c) => apagarTarefa(c, n))
+      },
       apagarIdeia: (i) => {
         aberto = null
         confirmandoApagar = false
@@ -315,13 +335,7 @@ export function register(on, options) {
         $.ui.invalidate('ui.render')
       },
       // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
-      // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
-      // O próprio pedido não passa pelo hook de foco deste mod, então marca aqui.
-      focar: (campo) => {
-        digitando = CAMPOS.has(campo)
-        $.ui.invalidate('ui.render')
-        return $.ui.focus({ requestId: PAINEL, key: campo }).catch(() => undefined)
-      },
+      focar: focarCampo,
       continuar: () => {
         objetivoAnterior = null
         $.ui.invalidate('ui.render')

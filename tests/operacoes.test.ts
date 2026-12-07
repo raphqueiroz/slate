@@ -5,6 +5,7 @@ import {
   adicionarBacklog,
   adicionarTarefas,
   apagarIdeia,
+  apagarTarefa,
   definirObjetivo,
   detalharIdeia,
   detalharTarefa,
@@ -181,6 +182,12 @@ test('detalharIdeia troca o detalhe, e texto vazio tira', () => {
   expect(c.backlog).toEqual([{ texto: 'x', detalhe: 'novo' }])
   expect(detalharIdeia(c, 0, '').backlog).toEqual([{ texto: 'x' }])
   expect(erroDe(() => detalharIdeia(c, 1, 'x')) instanceof ErroCaderno).toBe(true)
+})
+
+test('apagarTarefa tira só aquela tarefa, pelo número, e recusa um número que não existe', () => {
+  const c = adicionarTarefas(comObjetivo(), ['a', 'b', 'c'])
+  expect(apagarTarefa(c, 2).tarefas.map((t) => t.texto)).toEqual(['a', 'c'])
+  expect(erroDe(() => apagarTarefa(c, 4)) instanceof ErroCaderno).toBe(true)
 })
 
 test('apagarIdeia tira só aquele item', () => {

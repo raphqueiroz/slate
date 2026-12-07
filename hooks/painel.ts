@@ -50,6 +50,7 @@ export type AcoesPainel = {
   detalharTarefa(numero: number, texto: string): void
   detalharIdeia(indice: number, texto: string): void
   apagarIdeia(indice: number): void
+  apagarTarefa(numero: number): void
   pedirApagar(): void
   cancelarApagar(): void
   focar(campo: string): void
@@ -270,7 +271,8 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     c.tarefas.forEach((tarefa, i) => {
       const n = i + 1
       const feita = tarefa.estado === 'feita'
-      if (feita && v.feitasEscondidas) return
+      // Escondidas, as feitas somem, menos a que acabou de ser feita e ainda brilha
+      if (feita && v.feitasEscondidas && !v.brilhando.includes(i)) return
       // Enquanto o Claude trabalha, o ◐ das tarefas em andamento pisca
       const piscando = tarefa.estado === 'andamento' && !v.marcadorAceso
       const sinal = t(SINAL[tarefa.estado].texto, { color: piscando ? SECUNDARIO : SINAL[tarefa.estado].cor })
@@ -411,19 +413,19 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
           onPress: () => acoes.alternarTarefa(numero),
         }),
       )
+    } else if (!c.objetivo) {
+      botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, ...tecla('u'), onPress: () => acoes.usarBacklog(item.indice) }))
+    }
+    // Apagar vale para tarefas e ideias, sempre com uma pergunta antes
+    const apagar = () => (ehTarefa ? acoes.apagarTarefa(numero) : acoes.apagarIdeia(item.indice))
+    if (v.confirmandoApagar) {
+      botoes.push(
+        t(tx.apagarPergunta, { color: DESTAQUE }),
+        Button({ key: 'apagar-sim', label: tx.sim, plain: true, ...tecla('y'), onPress: apagar }),
+        Button({ key: 'apagar-nao', label: tx.nao, plain: true, ...tecla('n'), onPress: acoes.cancelarApagar }),
+      )
     } else {
-      if (!c.objetivo) {
-        botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, ...tecla('u'), onPress: () => acoes.usarBacklog(item.indice) }))
-      }
-      if (v.confirmandoApagar) {
-        botoes.push(
-          t(tx.apagarPergunta, { color: DESTAQUE }),
-          Button({ key: 'apagar-sim', label: tx.sim, plain: true, ...tecla('y'), onPress: () => acoes.apagarIdeia(item.indice) }),
-          Button({ key: 'apagar-nao', label: tx.nao, plain: true, ...tecla('n'), onPress: acoes.cancelarApagar }),
-        )
-      } else {
-        botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, ...tecla('d'), onPress: acoes.pedirApagar }))
-      }
+      botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, ...tecla('d'), onPress: acoes.pedirApagar }))
     }
     filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes))
     return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })

@@ -184,20 +184,20 @@ test('com objetivo: adicionar tarefa e marcar e desmarcar', async ($, on) => {
   expect(ler(d, 'CADERNO.md')).toContain('- [ ] a')
 })
 
-test('esconder e mostrar as tarefas feitas', async ($, on) => {
+test('as feitas começam escondidas; Show done mostra e Hide done esconde de novo', async ($, on) => {
   const { ui } = await abrir($, on, {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [x] c\n' },
   })
   await ui.press({ key: 'continuar' })
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Show done (2)')
+  expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('c') })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+  await ui.press({ key: 'feitas' })
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Hide done')
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
   await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: exato('c') })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Show done (2)')
-  await ui.press({ key: 'feitas' })
-  expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
 })
 
 test('sem tarefas feitas, não há botão de esconder', async ($, on) => {
@@ -210,7 +210,6 @@ test('as tarefas guardam o número que as ferramentas usam', async ($, on) => {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' },
   })
   await ui.press({ key: 'continuar' })
-  await ui.press({ key: 'feitas' })
   expect(await ui.find({ key: 't-1' })).toBe(undefined)
   expect(await ui.find({ key: 't-2' })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('2.') })).toBeDefined()
@@ -330,8 +329,9 @@ test('só leitura: aviso e nenhum controle de alteração em nenhuma aba', async
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('c') })).toBeDefined()
   // mostrar e esconder feitas só muda a vista, e continua valendo
-  await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
+  await ui.press({ key: 'feitas' })
+  expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
   await ui.press({ key: 'aba-historico' })
   await semAlterar()
 })
@@ -368,9 +368,9 @@ test('em português: cartão, feitas, pergunta e histórico', PT, async ($, on) 
   expect((await ui.find({ key: 'fechar-anterior' }))?.text).toBe('Fechar e começar outro')
   await ui.press({ key: 'continuar' })
   expect(await ui.find({ type: 'Text', text: /desde 05\/12$/ })).toBeDefined()
-  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
-  await ui.press({ key: 'feitas' })
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Mostrar feitas (1)')
+  await ui.press({ key: 'feitas' })
+  expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
   await ui.press({ key: 'aba-historico' })
   expect(await ui.find({ type: 'Text', text: exato('05/12 · 1/2') })).toBeDefined()
 })
@@ -394,6 +394,7 @@ const COM_DETALHES =
 test('na lista aparece só o nome, com › para abrir', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'feitas' })
   expect(await ui.find({ type: 'Text', text: exato('frete') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: 'Calcular pelo CEP.' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: 'Testar o coral.' })).toBe(undefined)
@@ -437,6 +438,7 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
 test('tarefa sem detalhe: a tela diz que ainda não há detalhes', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'feitas' })
   await ui.press({ key: 'abrir-t-2' })
   expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBeDefined()
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('')
@@ -522,8 +524,8 @@ test('o painel tem margem de 5 colunas dos dois lados', async ($, on) => {
 test('Hide done fica em cinza, alinhado à direita', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
   const botao = await ui.find({ key: 'feitas' })
-  expect(botao?.props).toMatchObject({ label: 'Hide done', hotkey: 'h' })
-  expect((await ui.find({ type: 'Text', text: exato('Hide done') }))?.props.color).toBe('inactive')
+  expect(botao?.props).toMatchObject({ label: 'Show done (1)', hotkey: 'h' })
+  expect((await ui.find({ type: 'Text', text: exato('Show done (1)') }))?.props.color).toBe('inactive')
 })
 
 test('o campo New task e o Hide done ficam na mesma linha, um em cada ponta', async ($, on) => {
@@ -619,7 +621,7 @@ test('a seção Tasks vem depois do cabeçalho do objetivo, com o título em lar
   const i = textos.indexOf('Tasks')
   expect(textos[i + 1]).toBe('3')
   expect(i).toBeGreaterThan(textos.indexOf(' 1/3'))
-  expect(i).toBeLessThan(textos.indexOf('a'))
+  expect(i).toBeLessThan(textos.indexOf('b'))
   // uma linha separa o cabeçalho do objetivo da seção Tasks, como no Backlog
   expect(textos[i - 1]?.startsWith('─')).toBe(true)
 })
@@ -701,12 +703,56 @@ test('em português: alterações, commits e bloqueadas no singular e no plural'
   expect(await ui.find({ type: 'Text', text: exato('1 bloqueada') })).toBeDefined()
 })
 
+test('depois de adicionar uma tarefa, o foco volta ao campo New task (as letras seguem sendo texto)', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
+  expect((await ui.find({ key: 'atalho-ideia' }))?.props.hotkey).toBe('i')
+  await ui.input({ key: 'nova-tarefa', text: 'a' })
+  expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
+  expect((await ui.find({ key: 'atalho-ideia' }))?.props.hotkey).toBe(undefined)
+})
+
+test('depois de guardar uma ideia, o foco volta ao campo New idea', async ($, on) => {
+  const { ui } = await abrir($, on)
+  await ui.input({ key: 'nova-ideia', text: 'b' })
+  expect((await ui.find({ key: 'atalho-tarefa' }))?.props.hotkey).toBe(undefined)
+})
+
+test('apagar uma tarefa pela tela dela, com confirmação; as seguintes descem um número', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n- [ ] c\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-2' })
+  expect((await ui.find({ key: 'apagar' }))?.props.hotkey).toBe('d')
+  await ui.press({ key: 'apagar' })
+  // a pergunta ainda não apaga
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] b')
+  await ui.press({ key: 'apagar-nao' })
+  expect(await ui.find({ key: 'apagar' })).toBeDefined()
+  await ui.press({ key: 'apagar' })
+  await ui.press({ key: 'apagar-sim' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Tarefas\n- [ ] a\n- [ ] c\n')
+  // volta para a lista, e "c" agora é a tarefa 2
+  expect(await ui.find({ key: 'nova-tarefa' })).toBeDefined()
+  expect(await ui.find({ key: 't-3' })).toBe(undefined)
+  expect(await ui.find({ key: 'abrir-t-2' })).toBeDefined()
+})
+
+test('só leitura: a tela da tarefa não oferece apagar', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ key: 'apagar' })).toBe(undefined)
+})
+
 // --- Cores do tema ---
 
 test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, on) => {
   const { ui } = await abrir($, on, {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [~] b\n- [x] c\n- [!] d\n' },
   })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'feitas' })
   const cor = async (sinal: string) => (await ui.find({ type: 'Text', text: exato(sinal) }))?.props.color
   expect(await cor('○')).toBe('inactive')
   expect(await cor('◐')).toBe('claude')
@@ -776,11 +822,20 @@ test('atalho u na tela de uma ideia, quando não há objetivo', async ($, on) =>
 
 // --- Movimento ---
 
-test('a tarefa recém-feita brilha na cor de destaque por um segundo', async ($, on) => {
+test('a tarefa recém-feita brilha por um segundo, à vista mesmo com as feitas escondidas, e depois some', async ($, on) => {
   const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 't-1' })
   expect((await ui.find({ type: 'Text', text: exato('a') }))?.props.color).toBe('claude')
+  await relogio.advance(1000)
+  expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
+})
+
+test('com as feitas à mostra, a recém-feita fica riscada e cinza depois do brilho', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] z\n- [ ] a\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'feitas' })
+  await ui.press({ key: 't-2' })
   await relogio.advance(1000)
   const depois = await ui.find({ type: 'Text', text: exato('a') })
   expect(depois?.props.color).toBe('inactive')

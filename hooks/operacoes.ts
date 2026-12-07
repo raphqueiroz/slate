@@ -83,6 +83,11 @@ export function detalharIdeia(c: Caderno, indice: number, detalhe: string): Cade
   return { ...c, backlog: c.backlog.map((b, i) => (i === indice ? trocarDetalhe(b, detalhe) : b)) }
 }
 
+export function apagarTarefa(c: Caderno, numero: number): Caderno {
+  tarefaExiste(c, numero)
+  return { ...c, tarefas: c.tarefas.filter((_, i) => i !== numero - 1) }
+}
+
 export function apagarIdeia(c: Caderno, indice: number): Caderno {
   ideiaExiste(c, indice)
   return { ...c, backlog: c.backlog.filter((_, i) => i !== indice) }
