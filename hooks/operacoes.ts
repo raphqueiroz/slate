@@ -1,0 +1,99 @@
+import { MARCADOR } from './formato'
+import type { Caderno, Estado, LinhaHistorico, Tarefa } from './tipos'
+
+/** Erro de uso do caderno, com mensagem pronta para mostrar ao Raph ou ao Claude. */
+export class ErroCaderno extends Error {}
+
+function aparar(texto: string): string {
+  const t = texto.trim()
+  if (t === '') throw new ErroCaderno('Texto vazio.')
+  return t
+}
+
+export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?: string): Caderno {
+  if (c.objetivo) {
+    throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Feche a sessão com /fechar antes.`)
+  }
+  const objetivo = { texto: aparar(texto), inicio: hoje, ...(branch ? { branch } : {}) }
+  return { ...c, objetivo }
+}
+
+export function adicionarTarefas(c: Caderno, textos: string[]): Caderno {
+  const novas: Tarefa[] = textos.map((t) => t.trim()).filter((t) => t !== '').map((texto) => ({ texto, estado: 'pendente' }))
+  if (novas.length === 0) throw new ErroCaderno('Texto vazio.')
+  return { ...c, tarefas: [...c.tarefas, ...novas] }
+}
+
+export function marcarTarefa(c: Caderno, numero: number, estado: Estado): Caderno {
+  if (!Number.isInteger(numero) || numero < 1 || numero > c.tarefas.length) {
+    throw new ErroCaderno(`Tarefa ${numero} não existe (há ${c.tarefas.length}).`)
+  }
+  return { ...c, tarefas: c.tarefas.map((t, i) => (i === numero - 1 ? { ...t, estado } : t)) }
+}
+
+export function adicionarBacklog(c: Caderno, texto: string): Caderno {
+  return { ...c, backlog: [...c.backlog, aparar(texto)] }
+}
+
+export function usarBacklogComoObjetivo(c: Caderno, indice: number, hoje: string, branch?: string): Caderno {
+  const item = c.backlog[indice]
+  if (item === undefined) throw new ErroCaderno(`Item ${indice + 1} do backlog não existe.`)
+  const comObjetivo = definirObjetivo(c, item, hoje, branch)
+  return { ...comObjetivo, backlog: c.backlog.filter((_, i) => i !== indice) }
+}
+
+export function progresso(c: Caderno): { feitas: number; total: number } {
+  return { feitas: c.tarefas.filter((t) => t.estado === 'feita').length, total: c.tarefas.length }
+}
+
+export function slug(texto: string): string {
+  const s = texto
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/g, '')
+  return s === '' ? 'sessao' : s
+}
+
+export function fecharSessao(
+  c: Caderno,
+  d: { resumo: string; decisoes: string[]; hoje: string },
+): { caderno: Caderno; sessao: { caminho: string; conteudo: string } } {
+  const objetivo = c.objetivo
+  if (!objetivo) throw new ErroCaderno('Não há objetivo ativo para fechar.')
+  const { feitas, total } = progresso(c)
+  const caminho = `caderno/sessoes/${d.hoje}-${slug(objetivo.texto)}.md`
+  const pendentes = c.tarefas.filter((t) => t.estado !== 'feita').map((t) => t.texto)
+  const linha: LinhaHistorico = { data: d.hoje, objetivo: objetivo.texto, feitas, total, arquivo: caminho }
+
+  const decisoes = d.decisoes.map((x) => x.trim()).filter((x) => x !== '')
+  const conteudo =
+    [
+      `# ${objetivo.texto}`,
+      [
+        `- Data: ${objetivo.inicio || '?'} → ${d.hoje}`,
+        `- Branch: ${objetivo.branch || '—'}`,
+        `- Tarefas: ${feitas}/${total}`,
+      ].join('\n'),
+      ['## Resumo', d.resumo.trim() || '_sem resumo_'].join('\n'),
+      ['## Decisões', ...(decisoes.length > 0 ? decisoes.map((x) => '- ' + x) : ['_nenhuma_'])].join('\n'),
+      [
+        '## Tarefas',
+        ...(c.tarefas.length > 0 ? c.tarefas.map((t) => `- [${MARCADOR[t.estado]}] ${t.texto}`) : ['_(nenhum)_']),
+      ].join('\n'),
+    ].join('\n\n') + '\n'
+
+  return {
+    caderno: {
+      ...c,
+      objetivo: null,
+      tarefas: [],
+      backlog: [...c.backlog, ...pendentes],
+      historico: [linha, ...c.historico],
+    },
+    sessao: { caminho, conteudo },
+  }
+}

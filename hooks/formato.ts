@@ -10,7 +10,7 @@ export const CADERNO_VAZIO: Caderno = Object.freeze({
 
 const NENHUM = '_(nenhum)_'
 
-const MARCADOR: Record<Estado, string> = { pendente: ' ', andamento: '~', feita: 'x', bloqueada: '!' }
+export const MARCADOR: Record<Estado, string> = { pendente: ' ', andamento: '~', feita: 'x', bloqueada: '!' }
 
 const ESTADO_DO_MARCADOR: Record<string, Estado> = { ' ': 'pendente', '~': 'andamento', x: 'feita', X: 'feita', '!': 'bloqueada' }
 
