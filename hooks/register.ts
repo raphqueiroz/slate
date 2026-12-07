@@ -243,6 +243,7 @@ export function register(on, options) {
       aberto,
       confirmandoApagar,
       largura,
+      altura: e.props?.scroll?.bodyRows ?? 0,
       barra: barra ?? 0,
       brilhando,
       marcadorAceso,

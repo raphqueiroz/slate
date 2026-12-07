@@ -19,6 +19,8 @@ export type VistaPainel = {
   confirmandoApagar: boolean
   /** A largura do corpo do painel, em colunas. */
   largura: number
+  /** A altura do corpo do painel, em linhas: o rodapé fica na última. */
+  altura: number
   /** Quantos traços da barra estão cheios agora: ela desliza até o valor certo. */
   barra: number
   /** As tarefas (de 0) que acabaram de ser feitas e brilham por um instante. */
@@ -197,10 +199,11 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
   if (somenteLeitura) filhos.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
-  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), regua(), rodape())
+  // Um espaço que cresce empurra a linha e os atalhos para o pé do painel
+  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), Box({ flexGrow: 1 }), regua(), rodape())
   else filhos.push(...abaHistorico())
 
-  return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhos })
+  return Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
 
   function abaTarefas(): unknown[] {
     const saida: unknown[] = []
@@ -327,7 +330,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     botoes.push(
       Button({ key: 'sessoes-anteriores', label: tx.sessoesAnteriores, plain: true, ...tecla('p'), onPress: () => acoes.trocarAba('historico') }),
     )
-    return linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes)
+    return linha({ columnGap: 2, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 1 }, ...botoes)
   }
 
   /** O nome de um item na lista: tocar nele abre a tela do item. */

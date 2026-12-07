@@ -584,6 +584,23 @@ test('não há linha logo abaixo das abas, nem em Tasks nem em History', async (
   expect((await depoisDasAbas()).startsWith('─')).toBe(false)
 })
 
+test('os atalhos ficam no rodapé do painel, à direita', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  await ui.press({ key: 'continuar' })
+  // O corpo tem pelo menos a altura do painel, e um espaço que cresce empurra o rodapé para baixo
+  const raiz = (await ui.findAll({ type: 'Box' }))[0]
+  expect(raiz?.props.minHeight).toBe(30)
+  const todos = await ui.findAll({})
+  const ideia = todos.findIndex((el) => el.key === 'nova-ideia')
+  const atalho = todos.findIndex((el) => el.key === 'atalho-tarefa')
+  const espaco = todos.findIndex((el, i) => i > ideia && el.type === 'Box' && el.props.flexGrow === 1)
+  expect(espaco).toBeGreaterThan(ideia)
+  expect(espaco).toBeLessThan(atalho)
+  expect(todos[atalho - 1]?.props.justifyContent).toBe('flex-end')
+  const ordem = todos.map((el) => el.key).filter(Boolean)
+  expect(ordem.slice(-3)).toEqual(['atalho-tarefa', 'atalho-ideia', 'sessoes-anteriores'])
+})
+
 // --- Cores do tema ---
 
 test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, on) => {
