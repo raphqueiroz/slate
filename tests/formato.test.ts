@@ -53,3 +53,35 @@ test('objetivo sem comentário', () => {
   const c = lerCaderno('## Objetivo\nlançar v2\n')
   expect(c.objetivo).toEqual({ texto: 'lançar v2', inicio: '' })
 })
+
+test('edição à mão: item sem caixinha vira tarefa pendente', () => {
+  const c = lerCaderno('## Tarefas\n- [x] a\n- comprar domínio\n')
+  expect(c.tarefas).toEqual([
+    { texto: 'a', estado: 'feita' },
+    { texto: 'comprar domínio', estado: 'pendente' },
+  ])
+})
+
+test('edição à mão: linha de continuação junta ao item de cima; parágrafo solto vira item', () => {
+  const c = lerCaderno('## Backlog\numa ideia em parágrafo\n- cor do\n  header\n\n## Tarefas\n- [ ] revisar\n  o texto todo\n')
+  expect(c.backlog).toEqual(['uma ideia em parágrafo', 'cor do header'])
+  expect(c.tarefas).toEqual([{ texto: 'revisar o texto todo', estado: 'pendente' }])
+})
+
+test('edição à mão: objetivo em duas linhas fica inteiro', () => {
+  expect(lerCaderno('## Objetivo\ncheckout\nem um passo\n').objetivo?.texto).toBe('checkout em um passo')
+})
+
+test('edição à mão: texto antes da primeira seção é preservado', () => {
+  const md = escreverCaderno(lerCaderno('# Caderno\nminha nota do topo\n\n## Backlog\n- a\n'))
+  expect(md).toContain('minha nota do topo')
+  expect(lerCaderno(md).backlog).toEqual(['a'])
+})
+
+test('histórico com " · " no objetivo volta igual', () => {
+  const c = {
+    ...CADERNO_VAZIO,
+    historico: [{ data: '2026-12-07', objetivo: 'a · b', feitas: 1, total: 2, arquivo: 'caderno/sessoes/x.md' }],
+  }
+  expect(lerCaderno(escreverCaderno(c)).historico).toEqual(c.historico)
+})

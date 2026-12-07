@@ -42,7 +42,7 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
       }
       continue
     }
-    if (texto === '') texto = t
+    texto = texto === '' ? t : texto + ' ' + t
   }
   if (texto === '') return null
   const objetivo: Objetivo = { texto, inicio: meta.inicio ?? '' }
@@ -50,11 +50,24 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
   return objetivo
 }
 
+/**
+ * Os itens de uma lista. Aceita o que se escreve à mão: uma linha sem marcador logo
+ * abaixo de um item continua esse item; uma linha solta vira um item próprio.
+ */
 function itens(linhas: string[]): string[] {
   const saida: string[] = []
+  let continua = false
   for (const linha of linhas) {
-    const m = /^\s*[-*]\s+(.*\S)\s*$/.exec(linha)
-    if (m && m[1] !== NENHUM) saida.push(m[1])
+    const t = linha.trim()
+    if (t === '' || t === NENHUM) {
+      continua = false
+      continue
+    }
+    const m = /^[-*]\s+(.*)$/.exec(t)
+    if (m) saida.push(m[1])
+    else if (continua) saida[saida.length - 1] += ' ' + t
+    else saida.push(t)
+    continua = true
   }
   return saida
 }
@@ -63,7 +76,7 @@ function lerTarefas(linhas: string[]): Tarefa[] {
   const saida: Tarefa[] = []
   for (const item of itens(linhas)) {
     const m = /^\[([ ~xX!])\]\s+(.*)$/.exec(item)
-    if (m) saida.push({ texto: m[2], estado: ESTADO_DO_MARCADOR[m[1]] })
+    saida.push(m ? { texto: m[2], estado: ESTADO_DO_MARCADOR[m[1]] } : { texto: item, estado: 'pendente' })
   }
   return saida
 }
@@ -71,17 +84,14 @@ function lerTarefas(linhas: string[]): Tarefa[] {
 function lerHistorico(linhas: string[]): LinhaHistorico[] {
   const saida: LinhaHistorico[] = []
   for (const item of itens(linhas)) {
-    const partes = item.split(' · ')
-    if (partes.length < 3) continue
-    const progresso = /^(\d+)\/(\d+)$/.exec(partes[2].trim())
-    if (!progresso) continue
-    const linha: LinhaHistorico = {
-      data: partes[0].trim(),
-      objetivo: partes[1].trim(),
-      feitas: Number(progresso[1]),
-      total: Number(progresso[2]),
-    }
-    if (partes[3]) linha.arquivo = partes.slice(3).join(' · ').trim()
+    // O objetivo pode ter " · ": o progresso é o último campo "f/t", lido da direita.
+    const partes = item.split(' · ').map((p) => p.trim())
+    let k = partes.length - 1
+    while (k >= 2 && !/^\d+\/\d+$/.test(partes[k])) k--
+    if (k < 2) continue
+    const [feitas, total] = partes[k].split('/').map(Number)
+    const linha: LinhaHistorico = { data: partes[0], objetivo: partes.slice(1, k).join(' · '), feitas, total }
+    if (k < partes.length - 1) linha.arquivo = partes.slice(k + 1).join(' · ')
     saida.push(linha)
   }
   return saida
@@ -89,11 +99,15 @@ function lerHistorico(linhas: string[]): LinhaHistorico[] {
 
 export function lerCaderno(md: string): Caderno {
   const secoes: { titulo: string; linhas: string[] }[] = []
+  const topo: string[] = []
   for (const linha of md.replace(/\r\n/g, '\n').split('\n')) {
     const titulo = /^##\s+(.*)$/.exec(linha)
     if (titulo) secoes.push({ titulo: titulo[1].trim(), linhas: [] })
     else if (secoes.length > 0) secoes[secoes.length - 1].linhas.push(linha)
+    else if (!/^#\s+Caderno\s*$/i.test(linha.trim())) topo.push(linha)
   }
+  // Texto escrito antes da primeira seção é guardado numa seção "Notas".
+  if (topo.some((l) => l.trim() !== '')) secoes.push({ titulo: 'Notas', linhas: topo })
 
   const caderno: Caderno = { objetivo: null, tarefas: [], backlog: [], historico: [], extras: '' }
   const extras: string[] = []

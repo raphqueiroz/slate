@@ -133,3 +133,10 @@ test('fecharSessao põe a linha nova no topo do histórico e aceita sem decisõe
 test('fecharSessao sem objetivo recusa', () => {
   expect(erroDe(() => fecharSessao(CADERNO_VAZIO, { resumo: 'r', decisoes: [], hoje: '2026-12-07' })) instanceof ErroCaderno).toBe(true)
 })
+
+test('quebras de linha viram espaço: nada escrito cria seção nova', () => {
+  const c = adicionarBacklog(CADERNO_VAZIO, 'x\n## Pirata\n- [x] y')
+  expect(c.backlog).toEqual(['x ## Pirata - [x] y'])
+  expect(adicionarTarefas(CADERNO_VAZIO, ['a\nb']).tarefas[0].texto).toBe('a b')
+  expect(definirObjetivo(CADERNO_VAZIO, 'obj\nlinha', '2026-12-07').objetivo?.texto).toBe('obj linha')
+})

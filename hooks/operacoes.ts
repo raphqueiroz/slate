@@ -4,8 +4,13 @@ import type { Caderno, Estado, LinhaHistorico, Tarefa } from './tipos'
 /** Erro de uso do caderno, com mensagem pronta para mostrar ao Raph ou ao Claude. */
 export class ErroCaderno extends Error {}
 
+/** Uma linha só: quebras de linha e espaços repetidos viram um espaço. */
+function umaLinha(texto: string): string {
+  return texto.replace(/\s+/g, ' ').trim()
+}
+
 function aparar(texto: string): string {
-  const t = texto.trim()
+  const t = umaLinha(texto)
   if (t === '') throw new ErroCaderno('Texto vazio.')
   return t
 }
@@ -19,7 +24,7 @@ export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?
 }
 
 export function adicionarTarefas(c: Caderno, textos: string[]): Caderno {
-  const novas: Tarefa[] = textos.map((t) => t.trim()).filter((t) => t !== '').map((texto) => ({ texto, estado: 'pendente' }))
+  const novas: Tarefa[] = textos.map(umaLinha).filter((t) => t !== '').map((texto) => ({ texto, estado: 'pendente' }))
   if (novas.length === 0) throw new ErroCaderno('Texto vazio.')
   return { ...c, tarefas: [...c.tarefas, ...novas] }
 }
@@ -69,7 +74,7 @@ export function fecharSessao(
   const pendentes = c.tarefas.filter((t) => t.estado !== 'feita').map((t) => t.texto)
   const linha: LinhaHistorico = { data: d.hoje, objetivo: objetivo.texto, feitas, total, arquivo: caminho }
 
-  const decisoes = d.decisoes.map((x) => x.trim()).filter((x) => x !== '')
+  const decisoes = d.decisoes.map(umaLinha).filter((x) => x !== '')
   const conteudo =
     [
       `# ${objetivo.texto}`,
