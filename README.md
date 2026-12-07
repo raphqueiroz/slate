@@ -6,14 +6,39 @@ It is made for designers, PMs and anyone who works with Claude Code in the termi
 
 ## Install
 
-In Claude Code:
+Slate is installed from its GitHub repository, which is also its marketplace. In Claude Code:
 
 ```
 /plugin marketplace add raphqueiroz/slate
 /plugin install slate@slate
+/reload-plugins
 ```
 
-Then run `/reload-plugins`, or open a new session.
+The first line registers the repository as a marketplace called `slate`; the second installs the plugin from it. You can also do the same from your shell:
+
+```
+claude plugin marketplace add raphqueiroz/slate
+claude plugin install slate@slate
+```
+
+**Updating.** New versions are published by pushing to the repository. To get the latest one:
+
+```
+/plugin marketplace update slate
+/reload-plugins
+```
+
+**Uninstalling.** `/plugin uninstall slate@slate`, and `/plugin marketplace remove slate` to forget the marketplace. Your `SLATE.md` and `slate/sessions/` stay in your projects.
+
+**From a local clone** (to change Slate itself):
+
+```
+git clone https://github.com/raphqueiroz/slate.git ~/slate
+/plugin marketplace add ~/slate
+/plugin install slate@slate
+```
+
+A plugin installed from a folder is read from that folder: edit it and run `/reload-plugins`, with no reinstall.
 
 The panel needs Claude Code's fullscreen mode. It opens by itself beside the conversation when the terminal is at least 144 columns wide. With fewer columns, `/slate` opens it at any width.
 
