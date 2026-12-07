@@ -1,4 +1,4 @@
-// Todo acesso a arquivos, git, trava entre sessões e datas passa por aqui.
+// Todo acesso a arquivos, git e datas passa por aqui.
 import { CADERNO_VAZIO, escreverCaderno, lerCaderno } from './formato'
 import type { Caderno } from './tipos'
 
@@ -12,16 +12,12 @@ export type Io = {
   escrever(caminho: string, texto: string): Promise<void>
   /** Pode rejeitar, por exemplo quando o programa não existe. */
   rodar(argv: string[]): Promise<{ exitCode: number; stdout: string; stderr: string }>
-  storeGet(chave: string): Promise<unknown>
-  storeSet(chave: string, valor: unknown): Promise<void>
-  sessaoId(): Promise<string>
   cwd(): Promise<string>
 }
 
 export const CAMINHO = 'SLATE.md'
 /** O arquivo do formato antigo, quando o plugin se chamava caderno: só lido, nunca alterado. */
 export const CAMINHO_ANTIGO = 'CADERNO.md'
-const TRAVA_EXPIRA_MS = 30 * 60 * 1000
 
 /** A data AAAA-MM-DD no fuso local da máquina. */
 export function hojeLocal(ms: number): string {
@@ -101,34 +97,3 @@ export async function lerBranch(io: Io): Promise<string | undefined> {
   return (await rodarGit(io, ['branch', '--show-current'])) || undefined
 }
 
-type Trava = { sessao: string; em: number }
-
-async function chaveTrava(io: Io): Promise<string> {
-  return 'trava:' + (await io.cwd())
-}
-
-/** A sessão vira dona do caderno do projeto, a menos que outra sessão viva já seja. */
-export async function assumirTrava(io: Io, agoraMs: number): Promise<{ somenteLeitura: boolean }> {
-  const chave = await chaveTrava(io)
-  const eu = await io.sessaoId()
-  const trava = (await io.storeGet(chave)) as Trava | undefined
-  const livre = !trava || trava.sessao === eu || agoraMs - trava.em > TRAVA_EXPIRA_MS
-  if (!livre) return { somenteLeitura: true }
-  await io.storeSet(chave, { sessao: eu, em: agoraMs })
-  return { somenteLeitura: false }
-}
-
-/** Renova a trava, só se esta sessão for a dona. */
-export async function renovarTrava(io: Io, agoraMs: number): Promise<void> {
-  const chave = await chaveTrava(io)
-  const eu = await io.sessaoId()
-  const trava = (await io.storeGet(chave)) as Trava | undefined
-  if (trava?.sessao === eu) await io.storeSet(chave, { sessao: eu, em: agoraMs })
-}
-
-/** Solta a trava ao fim da sessão, só se esta sessão for a dona. */
-export async function liberarTrava(io: Io): Promise<void> {
-  const chave = await chaveTrava(io)
-  const trava = (await io.storeGet(chave)) as Trava | undefined
-  if (trava?.sessao === (await io.sessaoId())) await io.storeSet(chave, null)
-}

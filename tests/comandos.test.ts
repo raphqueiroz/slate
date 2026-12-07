@@ -69,27 +69,6 @@ test('/note acrescenta uma linha às notas', async ($, on) => {
   expect(toasts).toEqual(['Added to your notes'])
 })
 
-test('/note numa sessão só leitura não grava e explica', async ($, on) => {
-  const d = disco(on, {})
-  store(on, { 'trava:/work': { sessao: 'outra', em: HOJE_MS - 60 * 1000 } })
-  sessao(on)
-  git(on)
-  mock.clock(on, { now: HOJE_MS })
-  const toasts: string[] = []
-  on('tool.register', () => ({ value: undefined }))
-  on('command.register', () => ({ value: undefined }))
-  on('ui.toast', ($, e) => {
-    toasts.push(e.text)
-    return { value: undefined }
-  })
-  on('ui.open', () => ({ value: { isPlaced: true } }))
-  on('session.start', () => ({ cwd: '/work' }))
-  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
-  await rodar($, 'note', 'x')
-  expect(ler(d, 'SLATE.md')).toBe(undefined)
-  expect(toasts.length).toBe(1)
-})
-
 test('/task adiciona uma tarefa', async ($, on) => {
   const { d, toasts } = await iniciar($, on, COM_OBJETIVO)
   await rodar($, 'task', 'a')

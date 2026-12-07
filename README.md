@@ -114,7 +114,7 @@ Cada sessão tem um objetivo, e de preferência uma branch. A cada mensagem, o C
 
 ## Dois terminais no mesmo projeto
 
-O primeiro terminal é o dono do Slate. Um segundo terminal aberto na mesma pasta mostra o Slate só para leitura, com o aviso "Open in another session — read only", até o primeiro ficar 30 minutos parado.
+Não há trava: dois terminais abertos na mesma pasta usam o mesmo `SLATE.md` e os dois podem mudar o Slate. Cada mudança relê o arquivo logo antes de gravar, então uma não apaga a outra. Só duas mudanças no mesmo instante podem colidir, e aí vale a última.
 
 ## Desenvolvimento
 

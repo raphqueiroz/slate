@@ -98,11 +98,6 @@ export function ioFalso(o: {
       if (args === 'git branch --show-current') return ok(g.branch + '\n')
       return { exitCode: 1, stdout: '', stderr: 'desconhecido' }
     },
-    storeGet: async (k: string) => kv.get(k),
-    storeSet: async (k: string, v: unknown) => {
-      kv.set(k, v)
-    },
-    sessaoId: async () => o.sessao ?? 'eu',
     cwd: async () => o.cwd ?? '/work',
   }
   return { io, arquivos, kv }

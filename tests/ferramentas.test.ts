@@ -88,49 +88,6 @@ test('fechar duas vezes no mesmo dia aponta o histórico para o arquivo -2', asy
   expect(ler(d, 'SLATE.md')).toContain('· slate/sessions/2026-12-07-checkout-2.md')
 })
 
-test('sessão só leitura recusa alterações e não grava', async ($, on) => {
-  const { d } = await iniciar($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
-  expect(await chamar($, 'backlog_add', { text: 'x' })).toBe(
-    'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
-  )
-  expect(ler(d, 'SLATE.md')).toBe(undefined)
-})
-
-test('ao fim da sessão a trava é solta e outra sessão pode escrever', async ($, on) => {
-  const { kv } = await iniciar($, on)
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
-  await $.session.end({ reason: 'clear' })
-  expect(await chamar($, 'backlog_add', { text: 'x' })).toBe('Guardado no backlog: "x".')
-  const livre = kv.get('trava:/work') as { sessao: string } | null
-  expect(livre === null || livre?.sessao === 'eu').toBe(true)
-})
-
-test('sessão só leitura passa a escrever quando a dona solta a trava', async ($, on) => {
-  const { d, kv } = await iniciar($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
-  expect(await chamar($, 'backlog_add', { text: 'x' })).toBe(
-    'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
-  )
-  kv.set('trava:/work', null)
-  expect(await chamar($, 'backlog_add', { text: 'y' })).toBe('Guardado no backlog: "y".')
-  expect(ler(d, 'SLATE.md')).toContain('- y')
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
-})
-
-test('outra sessão assumiu a trava: esta passa a só leitura', async ($, on) => {
-  const { kv } = await iniciar($, on)
-  kv.set('trava:/work', { sessao: 'outra', em: HOJE_MS })
-  expect(await chamar($, 'backlog_add', { text: 'x' })).toBe(
-    'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
-  )
-})
-
-test('qualquer ferramenta usada num turno longo renova a trava', async ($, on) => {
-  const { kv, relogio } = await iniciar($, on)
-  await relogio.advance(20 * MIN)
-  expect((await $.tool.call({ tool: 'Bash', command: 'ls' })).result).toBe('ok')
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS + 20 * MIN })
-})
-
 // --- Detalhes ---
 
 test('tarefas_adicionar aceita detalhes, na mesma ordem dos textos', async ($, on) => {
@@ -181,4 +138,14 @@ test('Slate: task_mark recusa um estado desconhecido, listando os válidos', asy
   await chamar($, 'goal', { text: 'x' })
   await chamar($, 'tasks_add', { texts: ['a'] })
   expect(await chamar($, 'task_mark', { number: 1, state: 'feita' })).toBe('Erro: Estado inválido: "feita". Use pending, in_progress, done, blocked.')
+})
+
+test('Slate: sem trava, duas sessões na mesma pasta gravam; cada gravação relê o arquivo', async ($, on) => {
+  const { d } = await iniciar($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
+  expect(await chamar($, 'backlog_add', { text: 'a' })).toBe('Guardado no backlog: "a".')
+  // outra sessão escreveu no arquivo enquanto isso
+  const chave = [...d.keys()].find((k) => k.endsWith('SLATE.md')) as string
+  d.set(chave, (d.get(chave) as string).replace('- a', '- a\n- da outra sessão'))
+  await chamar($, 'backlog_add', { text: 'b' })
+  expect(ler(d, 'SLATE.md')).toContain('- a\n- da outra sessão\n- b')
 })

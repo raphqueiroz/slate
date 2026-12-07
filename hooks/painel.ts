@@ -10,7 +10,6 @@ export type Aberto = { tipo: 'tarefa' | 'ideia'; indice: number }
 
 export type VistaPainel = {
   caderno: Caderno
-  somenteLeitura: boolean
   perguntarContinuar: boolean
   idioma: Idioma
   aba: Aba
@@ -133,12 +132,10 @@ const TEXTOS = {
     commitsSessao: (n?: number) => (n === undefined ? 'commits not recorded' : n === 0 ? 'no commits' : n === 1 ? '1 commit' : `${n} commits`),
     renomear: 'Rename',
     tituloTarefas: 'Tasks',
-    soLeitura: 'Open in another session — read only',
     anterior: (o: string) => `Previous session: "${o}"`,
     continuar: 'Continue',
     fecharAnterior: 'Close and start another',
     objetivo: 'What is the goal of this session?',
-    semObjetivo: 'No active goal',
     rotuloObjetivo: 'Goal:',
     alteracoes: (n: number) => `${n} changed`,
     commits: (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`,
@@ -160,7 +157,6 @@ const TEXTOS = {
     tituloDetalhes: 'Details',
     estados: { pendente: 'pending', andamento: 'in progress', feita: 'done', bloqueada: 'blocked' } as Record<Estado, string>,
     ideia: 'Idea',
-    semDetalhe: 'No details yet',
     detalhes: 'Details…',
     marcarFeita: 'Mark done',
     desmarcar: 'Mark not done',
@@ -182,12 +178,10 @@ const TEXTOS = {
     commitsSessao: (n?: number) => (n === undefined ? 'commits não registrados' : n === 0 ? 'sem commits' : n === 1 ? '1 commit' : `${n} commits`),
     renomear: 'Renomear',
     tituloTarefas: 'Tarefas',
-    soLeitura: 'Aberto em outra sessão — só leitura',
     anterior: (o: string) => `Sessão anterior: "${o}"`,
     continuar: 'Continuar',
     fecharAnterior: 'Fechar e começar outro',
     objetivo: 'Qual é o objetivo desta sessão?',
-    semObjetivo: 'Nenhum objetivo ativo',
     rotuloObjetivo: 'Objetivo:',
     alteracoes: (n: number) => `${n} ${n === 1 ? 'alteração' : 'alterações'}`,
     commits: (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`,
@@ -209,7 +203,6 @@ const TEXTOS = {
     tituloDetalhes: 'Detalhes',
     estados: { pendente: 'pendente', andamento: 'em andamento', feita: 'feita', bloqueada: 'bloqueada' } as Record<Estado, string>,
     ideia: 'Ideia',
-    semDetalhe: 'Sem detalhes ainda',
     detalhes: 'Detalhes…',
     marcarFeita: 'Marcar como feita',
     desmarcar: 'Desmarcar',
@@ -239,9 +232,8 @@ export function duracao(minutos: number): string {
 
 export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel) {
   const { Box, Text, Button, Input, Client } = ui
-  const { caderno: c, somenteLeitura, idioma } = v
+  const { caderno: c, idioma } = v
   const tx = TEXTOS[idioma]
-  const editavel = !somenteLeitura
   const t = (texto: string, props: Record<string, unknown> = {}) => Text({ ...props, children: [texto] })
   const cinza = (texto: string, props: Record<string, unknown> = {}) => t(texto, { color: SECUNDARIO, ...props })
   const linha = (props: Record<string, unknown>, ...children) => Box({ flexDirection: 'row', ...props, children })
@@ -276,7 +268,6 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     })
   const filhos: unknown[] = [linha({ columnGap: 3 }, ...ABAS.map(botaoAba))]
 
-  if (somenteLeitura) filhos.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
   // Um espaço que cresce empurra a linha e os atalhos para o pé do painel
   if (v.aba === 'tarefas') filhos.push(...abaTarefas(), ...backlog(), Box({ flexGrow: 1 }), regua(), rodape())
@@ -288,7 +279,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   function abaTarefas(): unknown[] {
     const saida: unknown[] = []
 
-    if (editavel && v.perguntarContinuar && c.objetivo) {
+    if (v.perguntarContinuar && c.objetivo) {
       saida.push(
         Box({
           flexDirection: 'column',
@@ -306,10 +297,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     }
 
     if (!c.objetivo) {
-      if (editavel) {
-        saida.push(Box({ marginTop: 1, children: [Input({ key: 'objetivo', label: '+', placeholder: tx.objetivo, value: '', submitLabel: '', autoFocus: true, onSubmit: acoes.definirObjetivo })] }))
-      }
-      else saida.push(Box({ marginTop: 1, children: [cinza(tx.semObjetivo)] }))
+      saida.push(Box({ marginTop: 1, children: [Input({ key: 'objetivo', label: '+', placeholder: tx.objetivo, value: '', submitLabel: '', autoFocus: true, onSubmit: acoes.definirObjetivo })] }))
       return saida
     }
 
@@ -347,7 +335,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       linhas.push(
         linha(
           { columnGap: 1 },
-          editavel ? Button({ key: 't-' + n, plain: true, onPress: () => acoes.alternarTarefa(n), children: [sinal] }) : sinal,
+          Button({ key: 't-' + n, plain: true, onPress: () => acoes.alternarTarefa(n), children: [sinal] }),
           cinza(`${n}.`),
           nomeQueAbre('abrir-t-' + n, { tipo: 'tarefa', indice: i }, tarefa.texto, estilo),
           cinza('›'),
@@ -372,17 +360,13 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
           })
         : null
     // O campo da nova tarefa à esquerda e o Hide done à direita, na mesma linha
-    if (editavel) {
-      saida.push(
-        linha(
-          { justifyContent: 'space-between', columnGap: 2, marginTop: 1 },
-          Box({ flexGrow: 1, flexShrink: 1, children: [campoDaLista('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa, true)] }),
-          ...(botaoFeitas ? [Box({ flexShrink: 0, children: [botaoFeitas] })] : []),
-        ),
-      )
-    } else if (botaoFeitas) {
-      saida.push(linha({ justifyContent: 'flex-end', marginTop: 1 }, botaoFeitas))
-    }
+    saida.push(
+      linha(
+        { justifyContent: 'space-between', columnGap: 2, marginTop: 1 },
+        Box({ flexGrow: 1, flexShrink: 1, children: [campoDaLista('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa, true)] }),
+        ...(botaoFeitas ? [Box({ flexShrink: 0, children: [botaoFeitas] })] : []),
+      ),
+    )
     return saida
   }
 
@@ -393,7 +377,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (!n) {
       saida.push(cinza(tx.semIdeias))
     } else {
-      const podeUsar = editavel && !c.objetivo
+      const podeUsar = !c.objetivo
       saida.push(
         ...c.backlog.map((ideia, i) =>
           linha(
@@ -408,7 +392,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         ),
       )
     }
-    if (editavel) saida.push(Box({ marginTop: 1, children: [campoDaLista('nova-ideia', tx.novaIdeia, acoes.adicionarIdeia)] }))
+    saida.push(Box({ marginTop: 1, children: [campoDaLista('nova-ideia', tx.novaIdeia, acoes.adicionarIdeia)] }))
     return saida
   }
 
@@ -419,13 +403,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
   // O rodapé: os atalhos, cada um um botão que mostra a própria tecla
   function rodape() {
-    const botoes: unknown[] = []
-    if (editavel) {
-      botoes.push(
-        Button({ key: 'atalho-tarefa', label: tx.novaTarefaAtalho, plain: true, ...tecla('n'), onPress: () => acoes.focar(c.objetivo ? 'nova-tarefa' : 'objetivo') }),
-        Button({ key: 'atalho-ideia', label: tx.novaIdeiaAtalho, plain: true, ...tecla('i'), onPress: () => acoes.focar('nova-ideia') }),
-      )
-    }
+    const botoes: unknown[] = [
+      Button({ key: 'atalho-tarefa', label: tx.novaTarefaAtalho, plain: true, ...tecla('n'), onPress: () => acoes.focar(c.objetivo ? 'nova-tarefa' : 'objetivo') }),
+      Button({ key: 'atalho-ideia', label: tx.novaIdeiaAtalho, plain: true, ...tecla('i'), onPress: () => acoes.focar('nova-ideia') }),
+    ]
     botoes.push(
       Button({ key: 'sessoes-anteriores', label: tx.sessoesAnteriores, plain: true, ...tecla('p'), onPress: () => acoes.trocarAba('historico') }),
     )
@@ -457,11 +438,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     const numero = item.indice + 1
     const ehTarefa = item.tipo === 'tarefa'
     const filhosTela: unknown[] = [linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, ...tecla('b'), onPress: acoes.voltar }))]
-    if (somenteLeitura) filhosTela.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
     // O cabeçalho do item: o tipo em laranja, o nome e, numa tarefa, o sinal com o status
     // Renomeando, o título vira um campo já preenchido, no mesmo lugar
-    const renomeando = editavel && v.renomeando
+    const renomeando = v.renomeando
     const salvarTitulo = (texto: string) => (ehTarefa ? acoes.renomearTarefa(numero, texto) : acoes.renomearIdeia(item.indice, texto))
     const nome = renomeando
       ? Input({ key: 'titulo', label: '+', value: item.texto, submitLabel: '', onSubmit: salvarTitulo })
@@ -478,11 +458,6 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       Box({ marginTop: 2, children: [titulo(tx.tituloDetalhes, 0)] }),
     )
     const tela = (filhos: unknown[]) => Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
-    if (!editavel) {
-      filhosTela.push(item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe))
-      return tela(filhosTela)
-    }
-
     // O detalhe aparece uma vez só: o texto com Edit, ou o campo (editando, ou ainda sem detalhe)
     if (item.detalhe && !v.editandoDetalhe) {
       filhosTela.push(
@@ -535,7 +510,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   function abaNotas(): unknown[] {
     const notas = c.notas
     // Com cliques, o editor livre do cc-todo: Enter quebra a linha e cada tecla já grava
-    if (editavel && v.ponteiro) {
+    if (v.ponteiro) {
       return [
         Box({
           marginTop: 1,
@@ -550,7 +525,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         }),
       ]
     }
-    if (editavel && (v.editandoNotas || !notas)) {
+    if (v.editandoNotas || !notas) {
       return [
         Box({
           marginTop: 1,
@@ -558,11 +533,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         }),
       ]
     }
-    const saida: unknown[] = [Box({ marginTop: 1, children: [notas ? t(notas, { wrap: 'wrap' }) : cinza(tx.notasExemplo)] })]
-    if (editavel) {
-      saida.push(linha({ justifyContent: 'flex-end', marginTop: 1 }, Button({ key: 'editar-notas', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarNotas })))
-    }
-    return saida
+    return [
+      Box({ marginTop: 1, children: [t(notas, { wrap: 'wrap' })] }),
+      linha({ justifyContent: 'flex-end', marginTop: 1 }, Button({ key: 'editar-notas', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarNotas })),
+    ]
   }
 
   // Uma minibarra de progresso: ━ feitas em verde, ─ o resto, e o contador

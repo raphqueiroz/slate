@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { assumirTrava, carregar, migrar, gravarSessao, hojeLocal, lerBranch, liberarTrava, renovarTrava, salvar } from '../hooks/armazenamento'
+import { carregar, gravarSessao, hojeLocal, lerBranch, migrar, salvar } from '../hooks/armazenamento'
 import { CADERNO_VAZIO } from '../hooks/formato'
 import { definirObjetivo } from '../hooks/operacoes'
 import { ioFalso, ler } from './apoio'
@@ -71,38 +71,6 @@ test('lerBranch', async () => {
 test('lerBranch sem git ou sem branch dá undefined', async () => {
   expect(await lerBranch(ioFalso({ git: { ausente: true } }).io)).toBe(undefined)
   expect(await lerBranch(ioFalso().io)).toBe(undefined)
-})
-
-test('trava livre: a sessão assume', async () => {
-  const { io, kv } = ioFalso()
-  expect(await assumirTrava(io, 1000)).toEqual({ somenteLeitura: false })
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: 1000 })
-})
-
-test('trava recente de outra sessão: só leitura e não grava', async () => {
-  const agora = 100 * MIN
-  const { io, kv } = ioFalso({ store: { 'trava:/work': { sessao: 'outra', em: agora - 5 * MIN } } })
-  expect(await assumirTrava(io, agora)).toEqual({ somenteLeitura: true })
-  await renovarTrava(io, agora + MIN)
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'outra', em: agora - 5 * MIN })
-})
-
-test('trava velha de outra sessão: a sessão assume e renova', async () => {
-  const agora = 100 * MIN
-  const { io, kv } = ioFalso({ store: { 'trava:/work': { sessao: 'outra', em: agora - 31 * MIN } } })
-  expect(await assumirTrava(io, agora)).toEqual({ somenteLeitura: false })
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: agora })
-  await renovarTrava(io, agora + MIN)
-  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: agora + MIN })
-})
-
-test('liberarTrava solta só a trava desta sessão', async () => {
-  const minha = ioFalso({ store: { 'trava:/work': { sessao: 'eu', em: 1 } } })
-  await liberarTrava(minha.io)
-  expect(await assumirTrava(ioFalso({ store: { 'trava:/work': minha.kv.get('trava:/work') } }).io, 2)).toEqual({ somenteLeitura: false })
-  const alheia = ioFalso({ store: { 'trava:/work': { sessao: 'outra', em: 1 } } })
-  await liberarTrava(alheia.io)
-  expect(alheia.kv.get('trava:/work')).toEqual({ sessao: 'outra', em: 1 })
 })
 
 test('.gitignore só ignora o caderno da pasta do projeto, mesmo numa subpasta do repositório', async () => {

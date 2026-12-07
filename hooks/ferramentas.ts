@@ -1,5 +1,5 @@
 // As ferramentas que o Claude usa para ler e editar o caderno.
-import { type Io, carregar, gravarSessao, hojeLocal, lerBranch, lerInfoGit, renovarTrava, salvar } from './armazenamento'
+import { type Io, carregar, gravarSessao, hojeLocal, lerBranch, lerInfoGit, salvar } from './armazenamento'
 import { escreverCaderno } from './formato'
 import {
   ErroCaderno,
@@ -14,9 +14,7 @@ import {
 } from './operacoes'
 import type { Caderno, Estado } from './tipos'
 
-export type CtxFerramenta = { somenteLeitura: boolean; versionar: boolean; agoraMs: number; aoMudar: (c: Caderno) => void }
-
-export const SO_LEITURA = 'O caderno está aberto em outra sessão; aqui ele é só leitura.'
+export type CtxFerramenta = { versionar: boolean; agoraMs: number; aoMudar: (c: Caderno) => void }
 
 // Os estados como as ferramentas os nomeiam (em inglês), e o estado interno de cada um
 const ESTADOS: Record<string, Estado> = { pending: 'pendente', in_progress: 'andamento', done: 'feita', blocked: 'bloqueada' }
@@ -87,10 +85,9 @@ export const FERRAMENTAS = [
 
 /** Relê o caderno, aplica a mudança, grava e avisa. Recusa em sessão só leitura. */
 export async function alterar(io: Io, ctx: CtxFerramenta, fn: (c: Caderno) => Caderno): Promise<Caderno> {
-  if (ctx.somenteLeitura) throw new ErroCaderno(SO_LEITURA)
+  // Relê o arquivo logo antes de mudar: outra sessão na mesma pasta pode ter gravado
   const c = fn(await carregar(io))
   await salvar(io, c, { versionar: ctx.versionar })
-  await renovarTrava(io, ctx.agoraMs)
   ctx.aoMudar(c)
   return c
 }
@@ -101,7 +98,6 @@ export async function fecharEGravar(
   ctx: CtxFerramenta,
   d: { resumo: string; decisoes: string[] },
 ): Promise<{ caminho: string; devolvidas: number }> {
-  if (ctx.somenteLeitura) throw new ErroCaderno(SO_LEITURA)
   const antes = await carregar(io)
   // Os commits desde o início do objetivo; fora do git (ou sem data de início), não há o que contar
   const inicio = antes.objetivo?.inicio || undefined

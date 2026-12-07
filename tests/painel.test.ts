@@ -332,34 +332,6 @@ test('histórico: cada sessão com objetivo, data e progresso, todas elas', asyn
   expect(await ui.find({ type: 'Text', text: exato('No closed sessions yet') })).toBe(undefined)
 })
 
-test('só leitura: aviso e nenhum controle de alteração em nenhuma aba', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n\n## Backlog\n- c\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  const semAlterar = async () => {
-    expect(await ui.find({ type: 'Text', text: exato(SO_LEITURA) })).toBeDefined()
-    expect(await ui.findAll({ type: 'Input' })).toHaveLength(0)
-    for (const key of ['t-1', 't-2', 'b-0', 'continuar', 'fechar-anterior']) expect(await ui.find({ key })).toBe(undefined)
-  }
-  await semAlterar()
-  // tarefas e backlog aparecem, só sem botão
-  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('c') })).toBeDefined()
-  // mostrar e esconder feitas só muda a vista, e continua valendo
-  expect(await ui.find({ type: 'Text', text: exato('a') })).toBe(undefined)
-  await ui.press({ key: 'feitas' })
-  expect(await ui.find({ type: 'Text', text: exato('a') })).toBeDefined()
-  await ui.press({ key: 'aba-historico' })
-  await semAlterar()
-})
-
-test('só leitura sem objetivo: diz que não há objetivo e não oferece o campo', async ($, on) => {
-  const { ui } = await abrir($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
-  expect(await ui.find({ type: 'Text', text: exato('No active goal') })).toBeDefined()
-  expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
-})
-
 // --- Português, pela opção Idioma ---
 
 test('em português: abas, campos e mensagens vazias', PT, async ($, on) => {
@@ -391,12 +363,6 @@ test('em português: cartão, feitas, pergunta e histórico', PT, async ($, on) 
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
   await ui.press({ key: 'aba-historico' })
   expect(await ui.find({ type: 'Text', text: exato(' 1/2 · 05/12') })).toBeDefined()
-})
-
-test('em português: só leitura e sem objetivo', PT, async ($, on) => {
-  const { ui } = await abrir($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
-  expect(await ui.find({ type: 'Text', text: exato('Aberto em outra sessão — só leitura') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Nenhum objetivo ativo') })).toBeDefined()
 })
 
 test('em português: um item do backlog oferece "usar como objetivo"', PT, async ($, on) => {
@@ -475,16 +441,6 @@ test('tarefa sem detalhe: só o campo vazio, sem Edit', async ($, on) => {
   expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
 })
 
-test('só leitura, tarefa sem detalhe: a tela diz que ainda não há detalhes', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  await ui.press({ key: 'abrir-t-1' })
-  expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBeDefined()
-  expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
-})
-
 test('Back no meio da edição descarta o campo: ao voltar ao item, aparece o texto de novo', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
@@ -531,22 +487,6 @@ test('apagar uma ideia pede confirmação', async ($, on) => {
   expect(ler(d, 'SLATE.md')).not.toContain('- a\n')
   expect(await ui.find({ key: 'voltar' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
-})
-
-test('só leitura: a tela do item mostra o detalhe sem campo nem botões de mudar', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': COM_DETALHES },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  await ui.press({ key: 'abrir-t-1' })
-  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
-  expect(await ui.findAll({ type: 'Input' })).toHaveLength(0)
-  expect(await ui.find({ key: 'marcar' })).toBe(undefined)
-  await ui.press({ key: 'voltar' })
-  await ui.press({ key: 'abrir-b-0' })
-  expect(await ui.find({ type: 'Text', text: exato('Testar o coral.') })).toBeDefined()
-  expect(await ui.findAll({ type: 'Input' })).toHaveLength(0)
-  for (const key of ['apagar', 'usar']) expect(await ui.find({ key })).toBe(undefined)
 })
 
 test('em português: a tela do item', PT, async ($, on) => {
@@ -599,17 +539,6 @@ test('o campo New task e o Hide done ficam na mesma linha, um em cada ponta', as
   expect(campo - k).toBeLessThanOrEqual(6)
   expect(botao).toBeGreaterThan(campo)
   expect(botao - campo).toBeLessThanOrEqual(2)
-})
-
-test('só leitura: o Hide done fica sozinho, à direita', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  const todos = await ui.findAll({})
-  const i = todos.findIndex((el) => el.key === 'feitas')
-  expect(await ui.find({ key: 'nova-tarefa' })).toBe(undefined)
-  expect(todos[i - 1]?.props.justifyContent).toBe('flex-end')
 })
 
 test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.md', async ($, on) => {
@@ -804,15 +733,6 @@ test('apagar uma tarefa pela tela dela, com confirmação; as seguintes descem u
   expect(await ui.find({ key: 'abrir-t-2' })).toBeDefined()
 })
 
-test('só leitura: a tela da tarefa não oferece apagar', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  await ui.press({ key: 'abrir-t-1' })
-  expect(await ui.find({ key: 'apagar' })).toBe(undefined)
-})
-
 test('a tela da tarefa: tipo em laranja, nome, status com o sinal, Details e as ações no pé, à direita', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [~] frete\n  > pelo CEP\n' } })
   await ui.press({ key: 'continuar' })
@@ -879,17 +799,6 @@ test('Notes com texto: Edit abre o campo já preenchido', async ($, on) => {
   expect((await ui.find({ key: 'editar-notas' }))).toBe(undefined)
 })
 
-test('só leitura: Notes mostra o texto, sem campo nem Edit', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  await ui.press({ key: 'aba-notas' })
-  expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
-  expect(await ui.find({ key: 'notas' })).toBe(undefined)
-  expect(await ui.find({ key: 'editar-notas' })).toBe(undefined)
-})
-
 test('em português, a aba é Notas', PT, async ($, on) => {
   const { ui } = await abrir($, on)
   await ui.press({ key: 'aba-notas' })
@@ -928,17 +837,6 @@ test('o cursor do editor aparece com o teclado e some quando outro botão do pai
   expect(await cursor()).toBe(true)
   await ui.press({ key: 'aba-notas' })
   expect(await cursor()).toBe(false)
-})
-
-test('em tela cheia e só leitura, Notes mostra o texto, sem editor', async ($, on) => {
-  const { ui } = await abrir($, on, {
-    telaCheia: true,
-    arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' },
-    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
-  })
-  await ui.press({ key: 'aba-notas' })
-  expect(await ui.find({ type: 'Client' })).toBe(undefined)
-  expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
 })
 
 test('New task e New idea começam com ">" na cor dos atalhos, no lugar do "+"', async ($, on) => {
@@ -1105,6 +1003,17 @@ test('em português: Sessão, Resumo e Decisões', PT, async ($, on) => {
   await ui.press({ key: 'aba-historico' })
   await ui.press({ key: 'abrir-h-0' })
   for (const titulo of ['Sessão', 'Resumo', 'Decisões', 'Tarefas']) expect(await ui.find({ type: 'Text', text: exato(titulo) })).toBeDefined()
+})
+
+test('Slate: outra sessão na mesma pasta não deixa o painel só leitura', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'continuar' })
+  expect(await ui.find({ key: 'nova-tarefa' })).toBeDefined()
+  expect(await ui.find({ key: 't-1' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /read only|só leitura/ })).toBe(undefined)
 })
 
 // --- Cores do tema ---

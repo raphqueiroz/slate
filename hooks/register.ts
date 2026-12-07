@@ -1,4 +1,4 @@
-import { type InfoGit, type Io, assumirTrava, carregar, hojeLocal, migrar, lerBranch, lerInfoGit, liberarTrava, renovarTrava } from './armazenamento'
+import { type InfoGit, type Io, carregar, hojeLocal, lerBranch, lerInfoGit, migrar } from './armazenamento'
 import { montarContexto } from './contexto'
 import { lerSessao } from './formato'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
@@ -95,7 +95,6 @@ function comandos(idioma: Idioma) {
 }
 
 // Estado desta sessão. A fonte da verdade é o CADERNO.md, relido a cada mudança.
-let somenteLeitura = false
 let versionar = false
 let idioma: Idioma = 'en'
 // O objetivo que ficou aberto de uma sessão anterior: o painel pergunta o que fazer
@@ -227,28 +226,13 @@ function criarIo($): Io {
       await $.fs.write(p, t)
     },
     rodar: (argv) => $.process.run(argv),
-    storeGet: (k) => $.store.get(k),
-    storeSet: async (k, v) => {
-      await $.store.set(k, v)
-    },
-    sessaoId: () => $.session.id(),
     cwd: () => $.session.cwd(),
   }
 }
 
-/**
- * Confere quem é dono do caderno antes de cada mudança, mensagem ou desenho:
- * a dona renova a trava, uma sessão só leitura assume se a outra terminou, e uma
- * dona que ficou parada demais e perdeu a trava passa a só leitura.
- */
-async function revisarTrava($): Promise<void> {
-  somenteLeitura = (await assumirTrava(criarIo($), await $.clock.now())).somenteLeitura
-}
-
+// Não há trava entre sessões: cada mudança relê o arquivo logo antes de gravar.
 async function criarCtx($): Promise<CtxFerramenta> {
-  await revisarTrava($)
   return {
-    somenteLeitura,
     versionar,
     agoraMs: await $.clock.now(),
     aoMudar: (c: Caderno) => {
@@ -267,9 +251,7 @@ function toast($, texto: string) {
 
 // Grava as notas que o editor livre postou. Sem toast: um erro a cada tecla seria ruído.
 async function agirNotas($, texto: string) {
-  const ctx = await criarCtx($)
-  if (ctx.somenteLeitura) return
-  await alterar(criarIo($), ctx, (c) => definirNotas(c, texto))
+  await alterar(criarIo($), await criarCtx($), (c) => definirNotas(c, texto))
 }
 
 // O teclado foi para outro lugar: o editor de notas deixa de mostrar o cursor.
@@ -288,9 +270,8 @@ export function register(on, options) {
 
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
-    somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
     // Um projeto do tempo em que o plugin se chamava caderno ganha o SLATE.md; o antigo fica
-    if (!somenteLeitura) await migrar(io).catch(() => false)
+    await migrar(io).catch(() => false)
     ultimo = await carregar(io)
     objetivoAnterior = chaveObjetivo(ultimo)
     aba = 'tarefas'
@@ -333,7 +314,6 @@ export function register(on, options) {
       })
     }
     const io = criarIo($)
-    await revisarTrava($)
     const caderno = await carregar(io)
     const { feitas, total } = progresso(caderno)
     const largura = e.props?.bodyColumns ?? 40
@@ -372,7 +352,6 @@ export function register(on, options) {
 
     return desenharPainel($.ui.resolve(e), {
       caderno,
-      somenteLeitura,
       perguntarContinuar: objetivoAnterior !== null && objetivoAnterior === chaveObjetivo(caderno),
       idioma,
       aba,
@@ -636,32 +615,14 @@ export function register(on, options) {
     return {}
   })
 
-  on('session.end', async ($, e, next) => {
-    try {
-      await liberarTrava(criarIo($))
-    } catch {
-      // o fim da sessão não pode falhar por causa do caderno
-    }
-    return next(e)
-  })
-
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
-    await revisarTrava($)
-    const texto = montarContexto(await carregar(io), { somenteLeitura, idioma, branch: await lerBranch(io) })
+    const texto = montarContexto(await carregar(io), { idioma, branch: await lerBranch(io) })
     return next({ ...e, context: [...(e.context ?? []), texto] })
   })
 
   on('tool.call', async ($, e, next) => {
-    if (typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)) {
-      // Num turno longo, cada ferramenta usada mostra que a sessão está viva.
-      try {
-        await renovarTrava(criarIo($), await $.clock.now())
-      } catch {
-        // a trava nunca atrapalha as outras ferramentas
-      }
-      return next(e)
-    }
+    if (typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)) return next(e)
     const { tool, ...args } = e
     const result = await tratarFerramenta(criarIo($), tool.slice(PREFIXO_FERRAMENTA.length), args, await criarCtx($))
     return { result }

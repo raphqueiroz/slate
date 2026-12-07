@@ -9,7 +9,6 @@ const MAX_HISTORICO = 3
 const MAX_DETALHE = 80
 const MAX_NOTAS = 300
 
-const SO_LEITURA = 'Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.'
 const SEM_OBJETIVO =
   'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__slate__goal.'
 const REGRAS =
@@ -31,7 +30,7 @@ function emLinha(itens: string[], max: number): string {
 }
 
 /** `branch` é a branch atual, lida a cada mensagem; ausente fora do git ou com o HEAD destacado. */
-export function montarContexto(c: Caderno, o: { somenteLeitura: boolean; idioma?: Idioma; branch?: string }): string {
+export function montarContexto(c: Caderno, o: { idioma?: Idioma; branch?: string } = {}): string {
   const linhas = montarLinhas(c, o)
   if (o.idioma === 'en') linhas.push(EM_INGLES)
   return linhas.join('\n')
@@ -43,9 +42,8 @@ function linhaNotas(c: Caderno): string[] {
   return [`Notas do Raph (ideias e insights ainda não prontos; não executar): ${cortar(c.notas.replace(/\s*\n\s*/g, ' / '), MAX_NOTAS)}`]
 }
 
-function montarLinhas(c: Caderno, o: { somenteLeitura: boolean; branch?: string }): string[] {
+function montarLinhas(c: Caderno, o: { branch?: string }): string[] {
   const linhas = ['[Caderno do projeto]']
-  if (o.somenteLeitura) linhas.push(SO_LEITURA)
 
   if (!c.objetivo) {
     if (o.branch) linhas.push(`Branch atual: ${o.branch}`)
@@ -71,7 +69,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean; branch?: string 
       linhas.push(`Atenção: o objetivo começou na branch ${branch}; agora estamos em ${o.branch}.`)
     }
     // Em só leitura a pasta é a mesma da outra sessão: trocar de branch aqui mexeria nela
-    if (ehBranchPrincipal(o.branch) && !o.somenteLeitura) {
+    if (ehBranchPrincipal(o.branch)) {
       linhas.push(
         `O objetivo está no ${o.branch}: sugira uma vez ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo ${nomeDeBranch(texto)}); se ele recusar, siga no ${o.branch}.`,
       )
