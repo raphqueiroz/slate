@@ -1,6 +1,6 @@
 // O resumo do caderno que vai junto com cada mensagem do Raph para o Claude.
 import { MARCADOR } from './formato'
-import { progresso } from './operacoes'
+import { ehBranchPrincipal, nomeDeBranch, progresso } from './operacoes'
 import type { Caderno, Idioma } from './tipos'
 
 const MAX_TAREFAS = 15
@@ -15,6 +15,9 @@ const SEM_OBJETIVO =
 const REGRAS =
   'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.'
 
+const FOCO =
+  'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
+
 const EM_INGLES = 'Write the goal, tasks, backlog ideas and session summaries in English.'
 
 /** Corta um texto longo em `max` caracteres, com reticências. */
@@ -27,7 +30,8 @@ function emLinha(itens: string[], max: number): string {
   return [...itens.slice(0, max).map((i) => '• ' + i), resto(itens.length, max)].filter(Boolean).join(' ')
 }
 
-export function montarContexto(c: Caderno, o: { somenteLeitura: boolean; idioma?: Idioma }): string {
+/** `branch` é a branch atual, lida a cada mensagem; ausente fora do git ou com o HEAD destacado. */
+export function montarContexto(c: Caderno, o: { somenteLeitura: boolean; idioma?: Idioma; branch?: string }): string {
   const linhas = montarLinhas(c, o)
   if (o.idioma === 'en') linhas.push(EM_INGLES)
   return linhas.join('\n')
@@ -39,11 +43,12 @@ function linhaNotas(c: Caderno): string[] {
   return [`Notas do Raph (ideias e insights ainda não prontos; não executar): ${cortar(c.notas.replace(/\s*\n\s*/g, ' / '), MAX_NOTAS)}`]
 }
 
-function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
+function montarLinhas(c: Caderno, o: { somenteLeitura: boolean; branch?: string }): string[] {
   const linhas = ['[Caderno do projeto]']
   if (o.somenteLeitura) linhas.push(SO_LEITURA)
 
   if (!c.objetivo) {
+    if (o.branch) linhas.push(`Branch atual: ${o.branch}`)
     linhas.push(SEM_OBJETIVO)
     if (c.backlog.length) linhas.push(`Backlog (${c.backlog.length}): ${emLinha(c.backlog.map((b) => b.texto), MAX_BACKLOG)}`)
     if (c.historico.length) {
@@ -59,6 +64,13 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   const { inicio, branch, texto } = c.objetivo
   const desde = [inicio && `desde ${inicio}`, branch && `branch ${branch}`].filter(Boolean).join(', ')
   linhas.push(`Objetivo da sessão: ${texto}${desde ? ` (${desde})` : ''}`)
+  if (o.branch) {
+    linhas.push(`Branch atual: ${o.branch}`)
+    if (branch && branch !== o.branch) linhas.push(`Atenção: o objetivo começou na branch ${branch}; agora estamos em ${o.branch}.`)
+    if (ehBranchPrincipal(o.branch)) {
+      linhas.push(`O objetivo está no ${o.branch}: sugira ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo ${nomeDeBranch(texto)}).`)
+    }
+  }
   if (c.tarefas.length) {
     const { feitas, total } = progresso(c)
     linhas.push(`Tarefas ${feitas}/${total}:`)
@@ -68,6 +80,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   }
   if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} itens guardados (não executar sem o Raph pedir).`)
   linhas.push(...linhaNotas(c))
+  linhas.push(FOCO)
   linhas.push(REGRAS)
   return linhas
 }

@@ -512,7 +512,7 @@ export function register(on, options) {
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
     await revisarTrava($)
-    const texto = montarContexto(await carregar(io), { somenteLeitura, idioma })
+    const texto = montarContexto(await carregar(io), { somenteLeitura, idioma, branch: await lerBranch(io) })
     return next({ ...e, context: [...(e.context ?? []), texto] })
   })
 

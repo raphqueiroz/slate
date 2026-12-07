@@ -94,6 +94,10 @@ O detalhe de uma tarefa ou ideia fica logo abaixo do item, uma linha `> ` para c
 
 Cadernos sem detalhes continuam funcionando como antes.
 
+## Foco da sessão
+
+Cada sessão tem um objetivo, e de preferência uma branch. A cada mensagem, o Claude recebe a branch atual e uma regra de foco: um pedido fora do objetivo, se for pequeno, ele faz e avisa numa linha; se for maior, para antes e oferece guardar no backlog, incluir mesmo assim, ou fechar a sessão e começar outra. Se a branch mudar desde o início do objetivo, ele avisa. Um objetivo registrado no `main` ou `master` vem com a sugestão de uma branch (por exemplo `feat/checkout-em-1-passo`), criada só com o seu ok. Nada bloqueia o trabalho, e fora de um repositório git as linhas de branch não aparecem.
+
 ## Dois terminais no mesmo projeto
 
 O primeiro terminal é o dono do caderno. Um segundo terminal aberto na mesma pasta mostra o caderno só para leitura, com o aviso "Open in another session — read only", até o primeiro ficar 30 minutos parado.

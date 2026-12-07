@@ -155,3 +155,71 @@ test('as notas vão para o contexto numa linha só, cortadas se forem longas, co
   }
   expect(montarContexto(CADERNO_VAZIO, { somenteLeitura: false })).not.toContain('Notas do Raph')
 })
+
+// --- Branch atual e foco ---
+
+const NO_MAIN: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07', branch: 'main' } }
+const FOCO = 'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
+
+test('com objetivo: branch atual, aviso de troca e regra de foco antes das regras', () => {
+  const t = montarContexto(NO_MAIN, { somenteLeitura: false, branch: 'feat/x' }).split('\n')
+  expect(t[1]).toBe('Objetivo da sessão: checkout (desde 2026-12-07, branch main)')
+  expect(t[2]).toBe('Branch atual: feat/x')
+  expect(t[3]).toBe('Atenção: o objetivo começou na branch main; agora estamos em feat/x.')
+  const foco = t.indexOf(FOCO)
+  expect(foco).toBeGreaterThan(3)
+  expect(foco).toBe(t.findIndex((l) => l.startsWith('Regras:')) - 1)
+})
+
+test('objetivo no main: sugere criar a branch, com o nome, e não avisa troca', () => {
+  const t = montarContexto(NO_MAIN, { somenteLeitura: false, branch: 'main' })
+  expect(t).toContain('Branch atual: main')
+  expect(t).toContain('O objetivo está no main: sugira ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo feat/checkout).')
+  expect(t).not.toContain('Atenção: o objetivo começou')
+})
+
+test('sem branch (fora do git ou HEAD destacado): nenhuma linha de branch, mas o foco fica', () => {
+  const t = montarContexto(NO_MAIN, { somenteLeitura: false })
+  expect(t).not.toContain('Branch atual')
+  expect(t).not.toContain('Atenção: o objetivo começou')
+  expect(t).not.toContain('O objetivo está no')
+  expect(t).toContain(FOCO)
+})
+
+test('objetivo sem branch guardada: só a branch atual, sem aviso de troca', () => {
+  const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07' } }
+  const t = montarContexto(c, { somenteLeitura: false, branch: 'feat/x' })
+  expect(t).toContain('Branch atual: feat/x')
+  expect(t).not.toContain('Atenção: o objetivo começou')
+})
+
+test('sem objetivo: só a branch atual, sem foco', () => {
+  const t = montarContexto(CADERNO_VAZIO, { somenteLeitura: false, branch: 'feat/x' }).split('\n')
+  expect(t[1]).toBe('Branch atual: feat/x')
+  expect(t.join('\n')).not.toContain('Foco:')
+})
+
+async function mensagem($, on, g: Parameters<typeof git>[1]) {
+  disco(on, { 'CADERNO.md': '## Objetivo\ncheckout\n' })
+  store(on)
+  sessao(on)
+  git(on, g)
+  mock.clock(on, { now: 1000 })
+  on('tool.register', () => ({ value: undefined }))
+  on('command.register', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('prompt.submit', ($, e) => ({ text: e.text, context: e.context }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  return (await $.prompt.submit({ text: 'oi' })).context.at(-1) as string
+}
+
+test('cada mensagem lê a branch atual do git', async ($, on) => {
+  expect(await mensagem($, on, { branch: 'feat/y' })).toContain('\nBranch atual: feat/y\n')
+})
+
+test('git ausente: a mensagem segue com o contexto, sem linha de branch', async ($, on) => {
+  const t = await mensagem($, on, { ausente: true })
+  expect(t.startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
+  expect(t).not.toContain('Branch atual')
+})
