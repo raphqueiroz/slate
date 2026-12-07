@@ -373,6 +373,132 @@ test('em português: um item do backlog oferece "usar como objetivo"', PT, async
   expect((await ui.find({ key: 'b-0' }))?.text).toBe('usar como objetivo')
 })
 
+// --- Tela do item ---
+
+const COM_DETALHES =
+  '## Objetivo\nx\n\n## Tarefas\n- [ ] frete\n  > Calcular pelo CEP.\n- [x] resumo\n\n## Backlog\n- cor\n  > Testar o coral.\n- outra\n'
+
+test('na lista aparece só o nome, com › para abrir', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  expect(await ui.find({ type: 'Text', text: exato('frete') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: 'Calcular pelo CEP.' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: 'Testar o coral.' })).toBe(undefined)
+  expect(await ui.find({ key: 'abrir-t-1' })).toBeDefined()
+  expect(await ui.find({ key: 'abrir-b-0' })).toBeDefined()
+  expect((await ui.findAll({ type: 'Text', text: exato('›') })).length).toBe(4)
+})
+
+test('abrir uma tarefa mostra uma tela só com ela, e Back volta', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ key: 'aba-tarefas' })).toBe(undefined)
+  expect(await ui.find({ key: 'nova-tarefa' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('resumo') })).toBe(undefined)
+  expect((await ui.find({ key: 'voltar' }))?.text).toBe('‹ Back')
+  expect((await ui.find({ type: 'Text', text: exato('frete') }))?.props.bold).toBe(true)
+  expect(await ui.find({ type: 'Text', text: exato('Task 1 · pending') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
+  await ui.press({ key: 'voltar' })
+  expect(await ui.find({ key: 'voltar' })).toBe(undefined)
+  expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
+})
+
+test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect((await ui.find({ key: 'detalhe' }))?.props).toMatchObject({ label: '+', placeholder: 'Details…', value: 'Calcular pelo CEP.' })
+  await ui.input({ key: 'detalhe', text: 'Pelo CEP, antes do pagamento.' })
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > Pelo CEP, antes do pagamento.')
+  expect(await ui.find({ type: 'Text', text: exato('Pelo CEP, antes do pagamento.') })).toBeDefined()
+  expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark done')
+  await ui.press({ key: 'marcar' })
+  expect(ler(d, 'CADERNO.md')).toContain('- [x] frete')
+  expect(await ui.find({ type: 'Text', text: exato('Task 1 · done') })).toBeDefined()
+  expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark not done')
+})
+
+test('tarefa sem detalhe: a tela diz que ainda não há detalhes', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-2' })
+  expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBeDefined()
+  expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('')
+})
+
+test('abrir uma ideia: detalhe, use as goal e volta à lista', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n  > Testar o coral.\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect(await ui.find({ type: 'Text', text: exato('Idea') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Testar o coral.') })).toBeDefined()
+  expect((await ui.find({ key: 'usar' }))?.text).toBe('use as goal')
+  await ui.press({ key: 'usar' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncor')
+  expect(await ui.find({ key: 'voltar' })).toBe(undefined)
+  expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
+})
+
+test('editar o detalhe de uma ideia', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  await ui.input({ key: 'detalhe', text: 'coral' })
+  expect(ler(d, 'CADERNO.md')).toContain('- cor\n  > coral')
+})
+
+test('apagar uma ideia pede confirmação', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- a\n- b\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'apagar' }))?.text).toBe('Delete')
+  await ui.press({ key: 'apagar' })
+  expect(await ui.find({ type: 'Text', text: exato('Delete?') })).toBeDefined()
+  expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Yes')
+  await ui.press({ key: 'apagar-nao' })
+  expect(await ui.find({ key: 'apagar-sim' })).toBe(undefined)
+  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- a\n- b')
+  await ui.press({ key: 'apagar' })
+  await ui.press({ key: 'apagar-sim' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- b')
+  expect(ler(d, 'CADERNO.md')).not.toContain('- a\n')
+  expect(await ui.find({ key: 'voltar' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
+})
+
+test('só leitura: a tela do item mostra o detalhe sem campo nem botões de mudar', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': COM_DETALHES },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
+  expect(await ui.findAll({ type: 'Input' })).toHaveLength(0)
+  expect(await ui.find({ key: 'marcar' })).toBe(undefined)
+  await ui.press({ key: 'voltar' })
+  await ui.press({ key: 'abrir-b-0' })
+  expect(await ui.find({ type: 'Text', text: exato('Testar o coral.') })).toBeDefined()
+  expect(await ui.findAll({ type: 'Input' })).toHaveLength(0)
+  for (const key of ['apagar', 'usar']) expect(await ui.find({ key })).toBe(undefined)
+})
+
+test('em português: a tela do item', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect((await ui.find({ key: 'voltar' }))?.text).toBe('‹ Voltar')
+  expect(await ui.find({ type: 'Text', text: exato('Tarefa 1 · pendente') })).toBeDefined()
+  expect((await ui.find({ key: 'detalhe' }))?.props.placeholder).toBe('Detalhes…')
+  expect((await ui.find({ key: 'marcar' }))?.text).toBe('Marcar como feita')
+  await ui.press({ key: 'voltar' })
+  await ui.press({ key: 'abrir-b-1' })
+  expect(await ui.find({ type: 'Text', text: exato('Ideia') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Sem detalhes ainda') })).toBeDefined()
+  await ui.press({ key: 'apagar' })
+  expect(await ui.find({ type: 'Text', text: exato('Apagar?') })).toBeDefined()
+  expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Sim')
+  expect((await ui.find({ key: 'apagar-nao' }))?.text).toBe('Não')
+})
+
 // --- Outros mods ---
 
 test('o painel de outro mod passa adiante', async ($, on) => {

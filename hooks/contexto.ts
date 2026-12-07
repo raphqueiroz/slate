@@ -6,6 +6,7 @@ import type { Caderno, Idioma } from './tipos'
 const MAX_TAREFAS = 15
 const MAX_BACKLOG = 10
 const MAX_HISTORICO = 3
+const MAX_DETALHE = 80
 
 const SO_LEITURA = 'Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.'
 const SEM_OBJETIVO =
@@ -14,6 +15,9 @@ const REGRAS =
   'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.'
 
 const EM_INGLES = 'Write the goal, tasks, backlog ideas and session summaries in English.'
+
+/** Corta um texto longo em `max` caracteres, com reticências. */
+const cortar = (texto: string, max: number) => (texto.length > max ? texto.slice(0, max - 1) + '…' : texto)
 
 const resto = (total: number, max: number) => (total > max ? `… e mais ${total - max}` : '')
 
@@ -34,7 +38,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
 
   if (!c.objetivo) {
     linhas.push(SEM_OBJETIVO)
-    if (c.backlog.length) linhas.push(`Backlog (${c.backlog.length}): ${emLinha(c.backlog, MAX_BACKLOG)}`)
+    if (c.backlog.length) linhas.push(`Backlog (${c.backlog.length}): ${emLinha(c.backlog.map((b) => b.texto), MAX_BACKLOG)}`)
     if (c.historico.length) {
       const h = c.historico.map((l) => `${l.data} · ${l.objetivo} · ${l.feitas}/${l.total}`)
       linhas.push(`Últimas sessões: ${emLinha(h, MAX_HISTORICO)}`)
@@ -50,7 +54,7 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean }): string[] {
   if (c.tarefas.length) {
     const { feitas, total } = progresso(c)
     linhas.push(`Tarefas ${feitas}/${total}:`)
-    c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}`))
+    c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}${t.detalhe ? ' — ' + cortar(t.detalhe, MAX_DETALHE) : ''}`))
     const r = resto(c.tarefas.length, MAX_TAREFAS)
     if (r) linhas.push(r)
   }

@@ -1,4 +1,4 @@
-import type { Caderno, Estado, LinhaHistorico, Objetivo, Tarefa } from './tipos'
+import type { Caderno, Estado, Ideia, LinhaHistorico, Objetivo, Tarefa } from './tipos'
 
 export const CADERNO_VAZIO: Caderno = Object.freeze({
   objetivo: null,
@@ -54,8 +54,8 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
  * Os itens de uma lista. Aceita o que se escreve à mão: uma linha sem marcador logo
  * abaixo de um item continua esse item; uma linha solta vira um item próprio.
  */
-function itens(linhas: string[]): string[] {
-  const saida: string[] = []
+function itens(linhas: string[]): Ideia[] {
+  const saida: Ideia[] = []
   let continua = false
   for (const linha of linhas) {
     const t = linha.trim()
@@ -63,27 +63,42 @@ function itens(linhas: string[]): string[] {
       continua = false
       continue
     }
+    const ultimo = saida[saida.length - 1]
+    // Uma linha "> " logo abaixo de um item é o detalhe dele
+    const detalhe = /^>\s?(.*)$/.exec(t)
+    if (detalhe && continua && ultimo) {
+      const d = detalhe[1].trim()
+      if (d) ultimo.detalhe = ultimo.detalhe ? ultimo.detalhe + ' ' + d : d
+      continue
+    }
     const m = /^[-*]\s+(.*)$/.exec(t)
-    if (m) saida.push(m[1])
-    else if (continua) saida[saida.length - 1] += ' ' + t
-    else saida.push(t)
+    if (m) saida.push({ texto: m[1] })
+    else if (continua && ultimo) ultimo.texto += ' ' + t
+    else saida.push({ texto: t })
     continua = true
   }
   return saida
 }
 
+/** A linha do item e, quando há detalhe, a linha "> " logo abaixo. */
+function comDetalhe(linha: string, detalhe?: string): string[] {
+  return detalhe ? [linha, '  > ' + detalhe] : [linha]
+}
+
 function lerTarefas(linhas: string[]): Tarefa[] {
   const saida: Tarefa[] = []
-  for (const item of itens(linhas)) {
-    const m = /^\[([ ~xX!])\]\s+(.*)$/.exec(item)
-    saida.push(m ? { texto: m[2], estado: ESTADO_DO_MARCADOR[m[1]] } : { texto: item, estado: 'pendente' })
+  for (const { texto, detalhe } of itens(linhas)) {
+    const m = /^\[([ ~xX!])\]\s+(.*)$/.exec(texto)
+    const tarefa: Tarefa = m ? { texto: m[2], estado: ESTADO_DO_MARCADOR[m[1]] } : { texto, estado: 'pendente' }
+    if (detalhe) tarefa.detalhe = detalhe
+    saida.push(tarefa)
   }
   return saida
 }
 
 function lerHistorico(linhas: string[]): LinhaHistorico[] {
   const saida: LinhaHistorico[] = []
-  for (const item of itens(linhas)) {
+  for (const { texto: item } of itens(linhas)) {
     // O objetivo pode ter " · ": o progresso é o último campo "f/t", lido da direita.
     const partes = item.split(' · ').map((p) => p.trim())
     let k = partes.length - 1
@@ -145,12 +160,17 @@ function lista(linhas: string[]): string[] {
   return linhas.length > 0 ? linhas : [NENHUM]
 }
 
+/** Uma tarefa como linha de lista, com o detalhe embaixo quando houver. */
+export function linhaTarefa(t: Tarefa): string[] {
+  return comDetalhe(`- [${MARCADOR[t.estado]}] ${t.texto}`, t.detalhe)
+}
+
 export function escreverCaderno(c: Caderno): string {
   const blocos = [
     '# Caderno',
     ['## Objetivo', ...escreverObjetivo(c.objetivo)].join('\n'),
-    ['## Tarefas', ...lista(c.tarefas.map((t) => `- [${MARCADOR[t.estado]}] ${t.texto}`))].join('\n'),
-    ['## Backlog', ...lista(c.backlog.map((b) => '- ' + b))].join('\n'),
+    ['## Tarefas', ...lista(c.tarefas.flatMap(linhaTarefa))].join('\n'),
+    ['## Backlog', ...lista(c.backlog.flatMap((b) => comDetalhe('- ' + b.texto, b.detalhe)))].join('\n'),
     [
       '## Histórico',
       ...lista(

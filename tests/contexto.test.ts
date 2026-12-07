@@ -5,7 +5,7 @@ import { adicionarBacklog, adicionarTarefas, definirObjetivo } from '../hooks/op
 import type { Caderno } from '../hooks/tipos'
 import { disco, git, sessao, store } from './apoio'
 
-const comBacklog = (c: Caderno, itens: string[]) => itens.reduce(adicionarBacklog, c)
+const comBacklog = (c: Caderno, itens: string[]) => itens.reduce((acc, item) => adicionarBacklog(acc, item), c)
 
 test('sem objetivo: pede o objetivo e lista backlog e últimas sessões', () => {
   const c: Caderno = {
@@ -24,7 +24,7 @@ test('sem objetivo: pede o objetivo e lista backlog e últimas sessões', () => 
 test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () => {
   let c = definirObjetivo(CADERNO_VAZIO, 'checkout', '2026-12-07', 'feat/checkout')
   c = adicionarTarefas(c, ['a', 'b'])
-  c = { ...c, tarefas: [{ texto: 'a', estado: 'feita' }, c.tarefas[1]], backlog: ['x'] }
+  c = { ...c, tarefas: [{ texto: 'a', estado: 'feita' }, c.tarefas[1]], backlog: [{ texto: 'x' }] }
   const t = montarContexto(c, { somenteLeitura: false })
   expect(t).toContain('Objetivo da sessão: checkout (desde 2026-12-07, branch feat/checkout)')
   expect(t).toContain('Tarefas 1/2:\n1. [x] a\n2. [ ] b')
@@ -114,4 +114,23 @@ test('por padrão, cada mensagem pede o caderno em inglês', async ($, on) => {
 
 test('com a opção Português, a mensagem não pede inglês', { options: { idioma: 'Português' } }, async ($, on) => {
   expect(await mensagem($, on)).not.toContain('English')
+})
+
+// --- Detalhes ---
+
+test('o detalhe de cada tarefa aparece depois de um travessão, cortado se for longo', () => {
+  const longo = 'x'.repeat(100)
+  const c: Caderno = {
+    ...CADERNO_VAZIO,
+    objetivo: { texto: 'o', inicio: '' },
+    tarefas: [
+      { texto: 'a', estado: 'pendente', detalhe: 'curto' },
+      { texto: 'b', estado: 'pendente', detalhe: longo },
+      { texto: 'c', estado: 'pendente' },
+    ],
+  }
+  const t = montarContexto(c, { somenteLeitura: false })
+  expect(t).toContain('1. [ ] a — curto\n')
+  expect(t).toContain('2. [ ] b — ' + 'x'.repeat(79) + '…\n')
+  expect(t).toContain('3. [ ] c\n')
 })

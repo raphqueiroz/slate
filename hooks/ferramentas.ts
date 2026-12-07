@@ -37,7 +37,14 @@ export const FERRAMENTAS = [
     description: 'Use quando um plano for aprovado: registre cada passo como tarefa, na ordem. Também serve para acrescentar tarefas do objetivo atual.',
     inputSchema: {
       type: 'object',
-      properties: { textos: { type: 'array', items: { type: 'string' } } },
+      properties: {
+        textos: { type: 'array', items: { type: 'string' } },
+        detalhes: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Opcional: um detalhe curto para cada tarefa, na mesma ordem de textos ("" para tarefa sem detalhe).',
+        },
+      },
       required: ['textos'],
     },
     isDeferred: false,
@@ -55,7 +62,11 @@ export const FERRAMENTAS = [
   {
     name: 'backlog_adicionar',
     description: 'Guarda no backlog uma ideia, um assunto para discutir ou algo fora do objetivo da sessão. Itens do backlog não são executados.',
-    inputSchema: { type: 'object', properties: { texto: { type: 'string' } }, required: ['texto'] },
+    inputSchema: {
+      type: 'object',
+      properties: { texto: { type: 'string' }, detalhe: { type: 'string', description: 'Opcional: um detalhe curto da ideia.' } },
+      required: ['texto'],
+    },
     isDeferred: false,
   },
   {
@@ -117,7 +128,8 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
       case 'tarefas_adicionar': {
         const textos = Array.isArray(args.textos) ? args.textos.map(texto) : []
         const n = textos.filter((t) => t.trim() !== '').length
-        const c = await alterar(io, ctx, (c) => adicionarTarefas(c, textos))
+        const detalhes = Array.isArray(args.detalhes) ? args.detalhes.map(texto) : []
+        const c = await alterar(io, ctx, (c) => adicionarTarefas(c, textos, detalhes))
         return `${n} tarefa(s) adicionada(s). ${textoProgresso(c)}`
       }
       case 'tarefa_marcar': {
@@ -129,7 +141,8 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
       }
       case 'backlog_adicionar': {
         const t = texto(args.texto).trim()
-        await alterar(io, ctx, (c) => adicionarBacklog(c, t))
+        const detalhe = args.detalhe === undefined ? undefined : texto(args.detalhe)
+        await alterar(io, ctx, (c) => adicionarBacklog(c, t, detalhe))
         return `Guardado no backlog: "${t}".`
       }
       case 'fechar': {

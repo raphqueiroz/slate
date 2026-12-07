@@ -1,6 +1,9 @@
 export type Estado = 'pendente' | 'andamento' | 'feita' | 'bloqueada'
 
-export type Tarefa = { texto: string; estado: Estado }
+export type Tarefa = { texto: string; estado: Estado; detalhe?: string }
+
+/** Um item do backlog. */
+export type Ideia = { texto: string; detalhe?: string }
 
 /** `inicio` no formato AAAA-MM-DD, ou vazio quando o arquivo não diz. */
 export type Objetivo = { texto: string; inicio: string; branch?: string }
@@ -10,7 +13,7 @@ export type LinhaHistorico = { data: string; objetivo: string; feitas: number; t
 export type Caderno = {
   objetivo: Objetivo | null
   tarefas: Tarefa[]
-  backlog: string[]
+  backlog: Ideia[]
   historico: LinhaHistorico[]
   /** Seções `## ` que o mod não conhece, guardadas como estavam. */
   extras: string

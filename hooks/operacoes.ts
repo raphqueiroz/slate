@@ -1,5 +1,5 @@
-import { MARCADOR } from './formato'
-import type { Caderno, Estado, LinhaHistorico, Tarefa } from './tipos'
+import { linhaTarefa } from './formato'
+import type { Caderno, Estado, Ideia, LinhaHistorico, Tarefa } from './tipos'
 
 /** Erro de uso do caderno, com mensagem pronta para mostrar ao Raph ou ao Claude. */
 export class ErroCaderno extends Error {}
@@ -15,6 +15,30 @@ function aparar(texto: string): string {
   return t
 }
 
+/** O detalhe numa linha só; vazio não vira detalhe. */
+function detalheDe(texto?: string): { detalhe?: string } {
+  const d = umaLinha(texto ?? '')
+  return d ? { detalhe: d } : {}
+}
+
+/** O item sem o detalhe antigo e com o novo, se houver. */
+function trocarDetalhe<T extends { detalhe?: string }>(item: T, detalhe: string): T {
+  const { detalhe: _antigo, ...resto } = item
+  return { ...resto, ...detalheDe(detalhe) } as T
+}
+
+function ideiaExiste(c: Caderno, indice: number): Ideia {
+  const item = c.backlog[indice]
+  if (item === undefined) throw new ErroCaderno(`Item ${indice + 1} do backlog não existe.`)
+  return item
+}
+
+function tarefaExiste(c: Caderno, numero: number) {
+  if (!Number.isInteger(numero) || numero < 1 || numero > c.tarefas.length) {
+    throw new ErroCaderno(`Tarefa ${numero} não existe (há ${c.tarefas.length}).`)
+  }
+}
+
 export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?: string): Caderno {
   if (c.objetivo) {
     throw new ErroCaderno(`Já existe um objetivo ativo: "${c.objetivo.texto}". Feche a sessão com /fechar antes.`)
@@ -23,27 +47,45 @@ export function definirObjetivo(c: Caderno, texto: string, hoje: string, branch?
   return { ...c, objetivo }
 }
 
-export function adicionarTarefas(c: Caderno, textos: string[]): Caderno {
-  const novas: Tarefa[] = textos.map(umaLinha).filter((t) => t !== '').map((texto) => ({ texto, estado: 'pendente' }))
+/** Novas tarefas pendentes; `detalhes`, se vier, segue a ordem de `textos`. */
+export function adicionarTarefas(c: Caderno, textos: string[], detalhes: string[] = []): Caderno {
+  const novas: Tarefa[] = textos
+    .map((t, i) => ({ texto: umaLinha(t), ...detalheDe(detalhes[i]) }))
+    .filter((t) => t.texto !== '')
+    .map((t) => ({ ...t, estado: 'pendente' }))
   if (novas.length === 0) throw new ErroCaderno('Texto vazio.')
   return { ...c, tarefas: [...c.tarefas, ...novas] }
 }
 
 export function marcarTarefa(c: Caderno, numero: number, estado: Estado): Caderno {
-  if (!Number.isInteger(numero) || numero < 1 || numero > c.tarefas.length) {
-    throw new ErroCaderno(`Tarefa ${numero} não existe (há ${c.tarefas.length}).`)
-  }
+  tarefaExiste(c, numero)
   return { ...c, tarefas: c.tarefas.map((t, i) => (i === numero - 1 ? { ...t, estado } : t)) }
 }
 
-export function adicionarBacklog(c: Caderno, texto: string): Caderno {
-  return { ...c, backlog: [...c.backlog, aparar(texto)] }
+/** Troca o detalhe da tarefa; texto vazio tira o detalhe. */
+export function detalharTarefa(c: Caderno, numero: number, detalhe: string): Caderno {
+  tarefaExiste(c, numero)
+  return { ...c, tarefas: c.tarefas.map((t, i) => (i === numero - 1 ? trocarDetalhe(t, detalhe) : t)) }
+}
+
+export function adicionarBacklog(c: Caderno, texto: string, detalhe?: string): Caderno {
+  return { ...c, backlog: [...c.backlog, { texto: aparar(texto), ...detalheDe(detalhe) }] }
+}
+
+/** Troca o detalhe de um item do backlog; texto vazio tira o detalhe. */
+export function detalharIdeia(c: Caderno, indice: number, detalhe: string): Caderno {
+  ideiaExiste(c, indice)
+  return { ...c, backlog: c.backlog.map((b, i) => (i === indice ? trocarDetalhe(b, detalhe) : b)) }
+}
+
+export function apagarIdeia(c: Caderno, indice: number): Caderno {
+  ideiaExiste(c, indice)
+  return { ...c, backlog: c.backlog.filter((_, i) => i !== indice) }
 }
 
 export function usarBacklogComoObjetivo(c: Caderno, indice: number, hoje: string, branch?: string): Caderno {
-  const item = c.backlog[indice]
-  if (item === undefined) throw new ErroCaderno(`Item ${indice + 1} do backlog não existe.`)
-  const comObjetivo = definirObjetivo(c, item, hoje, branch)
+  const item = ideiaExiste(c, indice)
+  const comObjetivo = definirObjetivo(c, item.texto, hoje, branch)
   return { ...comObjetivo, backlog: c.backlog.filter((_, i) => i !== indice) }
 }
 
@@ -71,7 +113,9 @@ export function fecharSessao(
   if (!objetivo) throw new ErroCaderno('Não há objetivo ativo para fechar.')
   const { feitas, total } = progresso(c)
   const caminho = `caderno/sessoes/${d.hoje}-${slug(objetivo.texto)}.md`
-  const pendentes = c.tarefas.filter((t) => t.estado !== 'feita').map((t) => t.texto)
+  const pendentes: Ideia[] = c.tarefas
+    .filter((t) => t.estado !== 'feita')
+    .map((t) => ({ texto: t.texto, ...(t.detalhe ? { detalhe: t.detalhe } : {}) }))
   const linha: LinhaHistorico = { data: d.hoje, objetivo: objetivo.texto, feitas, total, arquivo: caminho }
 
   const decisoes = d.decisoes.map(umaLinha).filter((x) => x !== '')
@@ -87,7 +131,7 @@ export function fecharSessao(
       ['## Decisões', ...(decisoes.length > 0 ? decisoes.map((x) => '- ' + x) : ['_nenhuma_'])].join('\n'),
       [
         '## Tarefas',
-        ...(c.tarefas.length > 0 ? c.tarefas.map((t) => `- [${MARCADOR[t.estado]}] ${t.texto}`) : ['_(nenhum)_']),
+        ...(c.tarefas.length > 0 ? c.tarefas.flatMap(linhaTarefa) : ['_(nenhum)_']),
       ].join('\n'),
     ].join('\n\n') + '\n'
 

@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'claude-code/testing'
+import { FERRAMENTAS } from '../hooks/ferramentas'
 import { disco, git, ler, sessao, store } from './apoio'
 
 const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
@@ -128,4 +129,26 @@ test('qualquer ferramenta usada num turno longo renova a trava', async ($, on) =
   await relogio.advance(20 * MIN)
   expect((await $.tool.call({ tool: 'Bash', command: 'ls' })).result).toBe('ok')
   expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS + 20 * MIN })
+})
+
+// --- Detalhes ---
+
+test('tarefas_adicionar aceita detalhes, na mesma ordem dos textos', async ($, on) => {
+  const { d } = await iniciar($, on)
+  await chamar($, 'objetivo', { texto: 'checkout' })
+  await chamar($, 'tarefas_adicionar', { textos: ['a', 'b'], detalhes: ['da'] })
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] a\n  > da\n- [ ] b\n')
+})
+
+test('backlog_adicionar aceita um detalhe', async ($, on) => {
+  const { d } = await iniciar($, on)
+  await chamar($, 'backlog_adicionar', { texto: 'cor', detalhe: 'coral' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor\n  > coral')
+})
+
+test('as ferramentas dizem que o detalhe é opcional', () => {
+  const props = (n: string) => FERRAMENTAS.find((f) => f.name === n)?.inputSchema.properties as Record<string, unknown>
+  expect(props('tarefas_adicionar').detalhes).toBeDefined()
+  expect(props('backlog_adicionar').detalhe).toBeDefined()
+  expect(FERRAMENTAS.find((f) => f.name === 'tarefas_adicionar')?.inputSchema.required).toEqual(['textos'])
 })

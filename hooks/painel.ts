@@ -5,6 +5,9 @@ import type { Caderno, Estado, Idioma } from './tipos'
 
 export type Aba = 'tarefas' | 'historico'
 
+/** O item aberto na tela de detalhes: uma tarefa ou uma ideia, pela posição (de 0). */
+export type Aberto = { tipo: 'tarefa' | 'ideia'; indice: number }
+
 export type VistaPainel = {
   caderno: Caderno
   somenteLeitura: boolean
@@ -13,6 +16,8 @@ export type VistaPainel = {
   aba: Aba
   feitasEscondidas: boolean
   recolhido: boolean
+  aberto: Aberto | null
+  confirmandoApagar: boolean
 }
 
 export type AcoesPainel = {
@@ -26,6 +31,13 @@ export type AcoesPainel = {
   trocarAba(aba: Aba): void
   alternarFeitas(): void
   alternarRecolhido(): void
+  abrir(alvo: Aberto): void
+  voltar(): void
+  detalharTarefa(numero: number, texto: string): void
+  detalharIdeia(indice: number, texto: string): void
+  apagarIdeia(indice: number): void
+  pedirApagar(): void
+  cancelarApagar(): void
 }
 
 type Elementos = { Box; Text; Button; Input }
@@ -66,6 +78,18 @@ const TEXTOS = {
     usarComoObjetivo: 'use as goal',
     semHistorico: 'No closed sessions yet',
     sessoesAnteriores: 'Past sessions',
+    voltar: '‹ Back',
+    tarefa: (n: number, estado: string) => `Task ${n} · ${estado}`,
+    estados: { pendente: 'pending', andamento: 'in progress', feita: 'done', bloqueada: 'blocked' } as Record<Estado, string>,
+    ideia: 'Idea',
+    semDetalhe: 'No details yet',
+    detalhes: 'Details…',
+    marcarFeita: 'Mark done',
+    desmarcar: 'Mark not done',
+    apagar: 'Delete',
+    apagarPergunta: 'Delete?',
+    sim: 'Yes',
+    nao: 'No',
   },
   pt: {
     abas: { tarefas: 'Tarefas', historico: 'Histórico' },
@@ -85,6 +109,18 @@ const TEXTOS = {
     usarComoObjetivo: 'usar como objetivo',
     semHistorico: 'Nenhuma sessão fechada ainda',
     sessoesAnteriores: 'Sessões anteriores',
+    voltar: '‹ Voltar',
+    tarefa: (n: number, estado: string) => `Tarefa ${n} · ${estado}`,
+    estados: { pendente: 'pendente', andamento: 'em andamento', feita: 'feita', bloqueada: 'bloqueada' } as Record<Estado, string>,
+    ideia: 'Ideia',
+    semDetalhe: 'Sem detalhes ainda',
+    detalhes: 'Detalhes…',
+    marcarFeita: 'Marcar como feita',
+    desmarcar: 'Desmarcar',
+    apagar: 'Apagar',
+    apagarPergunta: 'Apagar?',
+    sim: 'Sim',
+    nao: 'Não',
   },
 }
 
@@ -107,14 +143,14 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   const linha = (props: Record<string, unknown>, ...children) => Box({ flexDirection: 'row', ...props, children })
   const cartao = (...children) =>
     Box({ flexDirection: 'column', borderStyle: 'round', borderColor: BORDA, backgroundColor: CARTAO, paddingX: 1, marginTop: 1, children })
-  const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void) =>
+  const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '') =>
     Box({
       flexDirection: 'row',
       borderStyle: 'round',
       borderColor: BORDA,
       paddingX: 1,
       marginTop: 1,
-      children: [Input({ key, label: '+', placeholder, value: '', submitLabel: '', onSubmit })],
+      children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit })],
     })
   const { feitas, total } = progresso(c)
 
@@ -134,6 +170,10 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       ],
     })
   }
+
+  // Um item aberto: uma tela só com ele, como uma página nova
+  const item = v.aberto ? itemAberto(v.aberto) : null
+  if (item) return telaDoItem(item)
 
   // Cabeçalho: a seta colada na primeira aba e a ativa com o sublinhado laranja, como no cc-todo
   const botaoAba = (id: Aba) =>
@@ -201,11 +241,8 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
             ? Button({ key: 't-' + n, label: sinal.texto, plain: true, color: sinal.cor, onPress: () => acoes.alternarTarefa(n) })
             : t(sinal.texto, { color: sinal.cor }),
           apagado(`${n}.`),
-          Box({
-            flexGrow: 1,
-            flexShrink: 1,
-            children: [t(tarefa.texto, feita ? { dimColor: true, strikethrough: true, wrap: 'wrap' } : { wrap: 'wrap' })],
-          }),
+          nomeQueAbre('abrir-t-' + n, { tipo: 'tarefa', indice: i }, tarefa.texto, feita ? { dimColor: true, strikethrough: true } : {}),
+          apagado('›'),
         ),
       )
     })
@@ -240,10 +277,11 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
             linha(
               { columnGap: 1 },
               t('·', { color: BORDA }),
-              Box({ flexGrow: 1, flexShrink: 1, children: [t(item, { wrap: 'wrap' })] }),
+              nomeQueAbre('abrir-b-' + i, { tipo: 'ideia', indice: i }, item.texto),
               ...(podeUsar
                 ? [Button({ key: 'b-' + i, label: tx.usarComoObjetivo, plain: true, dimColor: true, onPress: () => acoes.usarBacklog(i) })]
                 : []),
+              apagado('›'),
             ),
           ),
         ),
@@ -263,6 +301,75 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
         children: [t(tx.sessoesAnteriores, { color: NOME })],
       }),
     )
+  }
+
+  /** O nome de um item na lista: tocar nele abre a tela do item. */
+  function nomeQueAbre(key: string, alvo: Aberto, texto: string, estilo: Record<string, unknown> = {}) {
+    return Box({
+      flexGrow: 1,
+      flexShrink: 1,
+      children: [Button({ key, plain: true, onPress: () => acoes.abrir(alvo), children: [t(texto, { ...estilo, wrap: 'wrap' })] })],
+    })
+  }
+
+  type ItemAberto = { tipo: 'tarefa' | 'ideia'; indice: number; texto: string; detalhe?: string; estado?: Estado }
+
+  /** O item que está aberto, ou null se ele não existe mais (o caderno mudou por outro caminho). */
+  function itemAberto(a: Aberto): ItemAberto | null {
+    if (a.tipo === 'tarefa') {
+      const tarefa = c.tarefas[a.indice]
+      return tarefa ? { ...a, ...tarefa } : null
+    }
+    const ideia = c.backlog[a.indice]
+    return ideia ? { ...a, ...ideia } : null
+  }
+
+  function telaDoItem(item: ItemAberto) {
+    const numero = item.indice + 1
+    const ehTarefa = item.tipo === 'tarefa'
+    const meta = ehTarefa && item.estado ? tx.tarefa(numero, tx.estados[item.estado]) : tx.ideia
+    const filhosTela: unknown[] = [linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, color: NOME, onPress: acoes.voltar }))]
+    if (somenteLeitura) filhosTela.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
+
+    filhosTela.push(
+      cartao(
+        t(item.texto, { bold: true, color: NOME, wrap: 'wrap' }),
+        apagado(meta),
+        Box({ marginTop: 1, children: [item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : apagado(tx.semDetalhe)] }),
+      ),
+    )
+    if (!editavel) return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
+
+    const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
+    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? ''))
+
+    const botoes: unknown[] = []
+    if (ehTarefa) {
+      botoes.push(
+        Button({
+          key: 'marcar',
+          label: item.estado === 'feita' ? tx.desmarcar : tx.marcarFeita,
+          plain: true,
+          color: FEITA,
+          onPress: () => acoes.alternarTarefa(numero),
+        }),
+      )
+    } else {
+      if (!c.objetivo) {
+        botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, color: NOME, onPress: () => acoes.usarBacklog(item.indice) }))
+      }
+      if (v.confirmandoApagar) {
+        botoes.push(
+          t(tx.apagarPergunta, { color: MARCA }),
+          Button({ key: 'apagar-sim', label: tx.sim, plain: true, color: MARCA, onPress: () => acoes.apagarIdeia(item.indice) }),
+          Button({ key: 'apagar-nao', label: tx.nao, plain: true, dimColor: true, onPress: acoes.cancelarApagar }),
+        )
+      } else {
+        botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, dimColor: true, onPress: acoes.pedirApagar }))
+      }
+    }
+    filhosTela.push(linha({ columnGap: 2, marginTop: 1 }, ...botoes))
+    return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
   }
 
   function abaHistorico(): unknown[] {

@@ -10,7 +10,7 @@ const CHEIO: Caderno = {
     { texto: 'mostrar frete', estado: 'pendente' },
     { texto: 'integrar frete', estado: 'bloqueada' },
   ],
-  backlog: ['cor do header', 'frete grátis > R$100?'],
+  backlog: [{ texto: 'cor do header' }, { texto: 'frete grátis > R$100?' }],
   historico: [
     { data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8, arquivo: 'caderno/sessoes/2026-12-05-onboarding.md' },
   ],
@@ -38,7 +38,7 @@ test('aceita edição à mão e preserva seções desconhecidas', () => {
   const md = '# Caderno\n\n## Tarefas\n\n* [X] a\n\n\n## Notas minhas\nlembrar X\n\n## Backlog\n- b\n'
   const c = lerCaderno(md)
   expect(c.tarefas).toEqual([{ texto: 'a', estado: 'feita' }])
-  expect(c.backlog).toEqual(['b'])
+  expect(c.backlog).toEqual([{ texto: 'b' }])
   expect(c.extras).toContain('## Notas minhas\nlembrar X')
   const reescrito = escreverCaderno(c)
   expect(reescrito.trimEnd().endsWith('## Notas minhas\nlembrar X')).toBe(true)
@@ -64,7 +64,7 @@ test('edição à mão: item sem caixinha vira tarefa pendente', () => {
 
 test('edição à mão: linha de continuação junta ao item de cima; parágrafo solto vira item', () => {
   const c = lerCaderno('## Backlog\numa ideia em parágrafo\n- cor do\n  header\n\n## Tarefas\n- [ ] revisar\n  o texto todo\n')
-  expect(c.backlog).toEqual(['uma ideia em parágrafo', 'cor do header'])
+  expect(c.backlog).toEqual([{ texto: 'uma ideia em parágrafo' }, { texto: 'cor do header' }])
   expect(c.tarefas).toEqual([{ texto: 'revisar o texto todo', estado: 'pendente' }])
 })
 
@@ -75,7 +75,7 @@ test('edição à mão: objetivo em duas linhas fica inteiro', () => {
 test('edição à mão: texto antes da primeira seção é preservado', () => {
   const md = escreverCaderno(lerCaderno('# Caderno\nminha nota do topo\n\n## Backlog\n- a\n'))
   expect(md).toContain('minha nota do topo')
-  expect(lerCaderno(md).backlog).toEqual(['a'])
+  expect(lerCaderno(md).backlog).toEqual([{ texto: 'a' }])
 })
 
 test('histórico com " · " no objetivo volta igual', () => {
@@ -84,4 +84,33 @@ test('histórico com " · " no objetivo volta igual', () => {
     historico: [{ data: '2026-12-07', objetivo: 'a · b', feitas: 1, total: 2, arquivo: 'caderno/sessoes/x.md' }],
   }
   expect(lerCaderno(escreverCaderno(c)).historico).toEqual(c.historico)
+})
+
+// --- Detalhes ---
+
+const COM_DETALHES: Caderno = {
+  ...CHEIO,
+  tarefas: [
+    { texto: 'mostrar frete', estado: 'pendente', detalhe: 'Calcular pelo CEP antes do checkout.' },
+    { texto: 'tela de resumo', estado: 'feita' },
+  ],
+  backlog: [{ texto: 'cor do header', detalhe: 'Testar o coral do cc-todo.' }, { texto: 'b' }],
+}
+
+test('o detalhe fica numa linha "> " logo abaixo do item', () => {
+  const md = escreverCaderno(COM_DETALHES)
+  expect(md).toContain('## Tarefas\n- [ ] mostrar frete\n  > Calcular pelo CEP antes do checkout.\n- [x] tela de resumo\n')
+  expect(md).toContain('## Backlog\n- cor do header\n  > Testar o coral do cc-todo.\n- b\n')
+})
+
+test('ida e volta preserva os detalhes', () => {
+  expect(lerCaderno(escreverCaderno(COM_DETALHES))).toEqual(COM_DETALHES)
+})
+
+test('edição à mão: várias linhas "> " formam um detalhe só', () => {
+  const c = lerCaderno('## Tarefas\n- [ ] a\n  > primeira\n  > segunda\n- [ ] b\n')
+  expect(c.tarefas).toEqual([
+    { texto: 'a', estado: 'pendente', detalhe: 'primeira segunda' },
+    { texto: 'b', estado: 'pendente' },
+  ])
 })

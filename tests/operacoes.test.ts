@@ -4,7 +4,10 @@ import {
   ErroCaderno,
   adicionarBacklog,
   adicionarTarefas,
+  apagarIdeia,
   definirObjetivo,
+  detalharIdeia,
+  detalharTarefa,
   fecharSessao,
   marcarTarefa,
   progresso,
@@ -96,7 +99,7 @@ test('usarBacklogComoObjetivo tira o item do backlog', () => {
   const c = adicionarBacklog(adicionarBacklog(CADERNO_VAZIO, 'x'), 'y')
   const d = usarBacklogComoObjetivo(c, 0, '2026-12-07')
   expect(d.objetivo?.texto).toBe('x')
-  expect(d.backlog).toEqual(['y'])
+  expect(d.backlog).toEqual([{ texto: 'y' }])
 })
 
 test('fecharSessao devolve pendentes ao backlog e registra histórico', () => {
@@ -105,7 +108,7 @@ test('fecharSessao devolve pendentes ao backlog e registra histórico', () => {
   c = marcarTarefa(c, 1, 'feita')
   c = marcarTarefa(c, 3, 'bloqueada')
   const { caderno, sessao } = fecharSessao(c, { resumo: 'Fizemos o resumo.', decisoes: ['modal'], hoje: '2026-12-07' })
-  expect(caderno.backlog).toEqual(['antigo', 'pendente', 'travada'])
+  expect(caderno.backlog).toEqual([{ texto: 'antigo' }, { texto: 'pendente' }, { texto: 'travada' }])
   expect(caderno.historico[0]).toEqual({
     data: '2026-12-07',
     objetivo: 'Checkout em 1 passo',
@@ -136,7 +139,54 @@ test('fecharSessao sem objetivo recusa', () => {
 
 test('quebras de linha viram espaço: nada escrito cria seção nova', () => {
   const c = adicionarBacklog(CADERNO_VAZIO, 'x\n## Pirata\n- [x] y')
-  expect(c.backlog).toEqual(['x ## Pirata - [x] y'])
+  expect(c.backlog).toEqual([{ texto: 'x ## Pirata - [x] y' }])
   expect(adicionarTarefas(CADERNO_VAZIO, ['a\nb']).tarefas[0].texto).toBe('a b')
   expect(definirObjetivo(CADERNO_VAZIO, 'obj\nlinha', '2026-12-07').objetivo?.texto).toBe('obj linha')
+})
+
+// --- Detalhes e apagar ideia ---
+
+test('adicionarTarefas aceita um detalhe para cada tarefa, na mesma ordem', () => {
+  const c = adicionarTarefas(comObjetivo(), ['a', 'b', 'c'], ['da', '', 'dc\nmais'])
+  expect(c.tarefas).toEqual([
+    { texto: 'a', estado: 'pendente', detalhe: 'da' },
+    { texto: 'b', estado: 'pendente' },
+    { texto: 'c', estado: 'pendente', detalhe: 'dc mais' },
+  ])
+})
+
+test('adicionarBacklog aceita um detalhe', () => {
+  expect(adicionarBacklog(CADERNO_VAZIO, 'x', 'y').backlog).toEqual([{ texto: 'x', detalhe: 'y' }])
+  expect(adicionarBacklog(CADERNO_VAZIO, 'x', '  ').backlog).toEqual([{ texto: 'x' }])
+})
+
+test('detalharTarefa troca o detalhe, e texto vazio tira', () => {
+  let c = adicionarTarefas(comObjetivo(), ['a'])
+  c = detalharTarefa(c, 1, 'novo')
+  expect(c.tarefas[0]).toEqual({ texto: 'a', estado: 'pendente', detalhe: 'novo' })
+  c = detalharTarefa(c, 1, ' ')
+  expect(c.tarefas[0]).toEqual({ texto: 'a', estado: 'pendente' })
+  expect(erroDe(() => detalharTarefa(c, 2, 'x')) instanceof ErroCaderno).toBe(true)
+})
+
+test('detalharIdeia troca o detalhe, e texto vazio tira', () => {
+  let c = adicionarBacklog(CADERNO_VAZIO, 'x')
+  c = detalharIdeia(c, 0, 'novo')
+  expect(c.backlog).toEqual([{ texto: 'x', detalhe: 'novo' }])
+  expect(detalharIdeia(c, 0, '').backlog).toEqual([{ texto: 'x' }])
+  expect(erroDe(() => detalharIdeia(c, 1, 'x')) instanceof ErroCaderno).toBe(true)
+})
+
+test('apagarIdeia tira só aquele item', () => {
+  const c = adicionarBacklog(adicionarBacklog(adicionarBacklog(CADERNO_VAZIO, 'a'), 'b'), 'c')
+  expect(apagarIdeia(c, 1).backlog).toEqual([{ texto: 'a' }, { texto: 'c' }])
+  expect(erroDe(() => apagarIdeia(c, 3)) instanceof ErroCaderno).toBe(true)
+})
+
+test('fecharSessao leva o detalhe junto quando a tarefa volta ao backlog', () => {
+  let c = adicionarTarefas(comObjetivo(), ['a', 'b'], ['da', 'db'])
+  c = marcarTarefa(c, 1, 'feita')
+  const { caderno, sessao } = fecharSessao(c, { resumo: 'r', decisoes: [], hoje: '2026-12-07' })
+  expect(caderno.backlog).toEqual([{ texto: 'b', detalhe: 'db' }])
+  expect(sessao.conteudo).toContain('- [x] a\n  > da\n- [ ] b\n  > db')
 })

@@ -1,12 +1,24 @@
 import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, liberarTrava, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
-import { ErroCaderno, adicionarBacklog, adicionarTarefas, definirObjetivo, marcarTarefa, usarBacklogComoObjetivo } from './operacoes'
-import { type Aba, desenharPainel } from './painel'
+import {
+  ErroCaderno,
+  adicionarBacklog,
+  adicionarTarefas,
+  apagarIdeia,
+  definirObjetivo,
+  detalharIdeia,
+  detalharTarefa,
+  marcarTarefa,
+  usarBacklogComoObjetivo,
+} from './operacoes'
+import { type Aba, type Aberto, desenharPainel } from './painel'
 import type { Caderno, Idioma } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
 const PAINEL = 'caderno'
+// A largura que o painel pede ao abrir; a que a pessoa arrastar vale mais.
+const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40 }
 
 export const TEXTO_FECHAR =
   'Feche a sessão atual do caderno: escreva um resumo curto (3 a 6 linhas) do que foi feito e liste as decisões tomadas nesta sessão. Depois chame mcp__caderno__fechar com esses dados. As tarefas não concluídas voltam ao backlog sozinhas.'
@@ -32,6 +44,9 @@ let objetivoAnterior: string | null = null
 let aba: Aba = 'tarefas'
 let feitasEscondidas = false
 let recolhido = false
+// O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
+let aberto: Aberto | null = null
+let confirmandoApagar = false
 
 function chaveObjetivo(c: Caderno): string | null {
   return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
@@ -93,6 +108,8 @@ export function register(on, options) {
     aba = 'tarefas'
     feitasEscondidas = false
     recolhido = false
+    aberto = null
+    confirmandoApagar = false
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
     for (const comando of COMANDOS) {
@@ -103,7 +120,7 @@ export function register(on, options) {
       }
     }
     // Abre o painel sem esperar: o hook tem limite de tempo. Sem espaço na tela, segue sem ele.
-    void $.ui.open({ id: PAINEL, title: 'Caderno' }).catch(() => undefined)
+    void $.ui.open(ABRIR).catch(() => undefined)
     return next(e)
   })
 
@@ -135,15 +152,46 @@ export function register(on, options) {
       aba,
       feitasEscondidas,
       recolhido,
+      aberto,
+      confirmandoApagar,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
       adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
-      usarBacklog: (i) => agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch)),
+      usarBacklog: (i) => {
+        aberto = null
+        return agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch))
+      },
+      detalharTarefa: (n, t) => agir((c) => detalharTarefa(c, n, t)),
+      detalharIdeia: (i, t) => agir((c) => detalharIdeia(c, i, t)),
+      apagarIdeia: (i) => {
+        aberto = null
+        confirmandoApagar = false
+        return agir((c) => apagarIdeia(c, i))
+      },
+      abrir: (alvo) => {
+        aberto = alvo
+        confirmandoApagar = false
+        $.ui.invalidate('ui.render')
+      },
+      voltar: () => {
+        aberto = null
+        confirmandoApagar = false
+        $.ui.invalidate('ui.render')
+      },
+      pedirApagar: () => {
+        confirmandoApagar = true
+        $.ui.invalidate('ui.render')
+      },
+      cancelarApagar: () => {
+        confirmandoApagar = false
+        $.ui.invalidate('ui.render')
+      },
       alternarTarefa: (n) =>
         agir((c) => marcarTarefa(c, n, c.tarefas[n - 1]?.estado === 'feita' ? 'pendente' : 'feita')),
       trocarAba: (nova) => {
         aba = nova
+        aberto = null
         $.ui.invalidate('ui.render')
       },
       alternarFeitas: () => {
@@ -172,7 +220,7 @@ export function register(on, options) {
   })
 
   on('command.run', { command: 'caderno' }, async ($) => {
-    await $.ui.open({ id: PAINEL, title: 'Caderno', focus: true })
+    await $.ui.open({ ...ABRIR, focus: true })
     return {}
   })
 
