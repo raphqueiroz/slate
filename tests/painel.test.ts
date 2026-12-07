@@ -768,6 +768,17 @@ test('depois de adicionar uma tarefa, o foco volta ao campo New task (as letras 
   expect((await ui.find({ key: 'atalho-ideia' }))?.props.hotkey).toBe(undefined)
 })
 
+test('o campo New task começa com o foco quando o painel pega o teclado (autoFocus, como no cc-todo)', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
+  expect((await ui.find({ key: 'nova-tarefa' }))?.props.autoFocus).toBe(true)
+  expect((await ui.find({ key: 'nova-ideia' }))?.props.autoFocus).toBe(undefined)
+})
+
+test('sem objetivo, é o campo do objetivo que começa com o foco', async ($, on) => {
+  const { ui } = await abrir($, on)
+  expect((await ui.find({ key: 'objetivo' }))?.props.autoFocus).toBe(true)
+})
+
 test('depois de guardar uma ideia, o foco volta ao campo New idea', async ($, on) => {
   const { ui } = await abrir($, on)
   await ui.input({ key: 'nova-ideia', text: 'b' })

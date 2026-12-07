@@ -224,8 +224,13 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     Box({ marginTop: 1, children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit, ...(rows > 1 ? { rows } : {}) })] })
   // Os campos de adicionar da lista: um ">" na cor dos atalhos do rodapé, e o campo ao lado
   const seta = () => Box({ flexShrink: 0, children: [t('>', { color: ACENTO })] })
-  const campoDaLista = (key: string, placeholder: string, onSubmit: (texto: string) => void) =>
-    linha({ columnGap: 1 }, seta(), Box({ flexGrow: 1, flexShrink: 1, children: [Input({ key, placeholder, value: '', submitLabel: '', onSubmit })] }))
+  // `foco`: o campo onde o anel de foco começa quando o painel pega o teclado (o primeiro desenhado vence)
+  const campoDaLista = (key: string, placeholder: string, onSubmit: (texto: string) => void, foco = false) =>
+    linha(
+      { columnGap: 1 },
+      seta(),
+      Box({ flexGrow: 1, flexShrink: 1, children: [Input({ key, placeholder, value: '', submitLabel: '', onSubmit, ...(foco ? { autoFocus: true } : {}) })] }),
+    )
   const { feitas, total } = progresso(c)
 
   // Um item aberto: uma tela só com ele, como uma página nova
@@ -271,7 +276,9 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     }
 
     if (!c.objetivo) {
-      if (editavel) saida.push(campo('objetivo', tx.objetivo, acoes.definirObjetivo))
+      if (editavel) {
+        saida.push(Box({ marginTop: 1, children: [Input({ key: 'objetivo', label: '+', placeholder: tx.objetivo, value: '', submitLabel: '', autoFocus: true, onSubmit: acoes.definirObjetivo })] }))
+      }
       else saida.push(Box({ marginTop: 1, children: [cinza(tx.semObjetivo)] }))
       return saida
     }
@@ -339,7 +346,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       saida.push(
         linha(
           { justifyContent: 'space-between', columnGap: 2, marginTop: 1 },
-          Box({ flexGrow: 1, flexShrink: 1, children: [campoDaLista('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa)] }),
+          Box({ flexGrow: 1, flexShrink: 1, children: [campoDaLista('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa, true)] }),
           ...(botaoFeitas ? [Box({ flexShrink: 0, children: [botaoFeitas] })] : []),
         ),
       )

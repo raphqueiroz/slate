@@ -312,13 +312,15 @@ export function register(on, options) {
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
-      adicionarTarefa: async (t) => {
-        await comTexto((c, x) => adicionarTarefas(c, [x]))(t)
-        await focarCampo('nova-tarefa')
+      // Como no cc-todo: o Enter devolve na hora e ninguém pede o foco de novo, então o
+      // cursor fica no campo. Esperar a gravação e depois pedir o foco o tirava dali.
+      adicionarTarefa: (t) => {
+        digitando = true
+        void comTexto((c, x) => adicionarTarefas(c, [x]))(t)
       },
-      adicionarIdeia: async (t) => {
-        await comTexto((c, x) => adicionarBacklog(c, x))(t)
-        await focarCampo('nova-ideia')
+      adicionarIdeia: (t) => {
+        digitando = true
+        void comTexto((c, x) => adicionarBacklog(c, x))(t)
       },
       usarBacklog: (i) => {
         aberto = null
