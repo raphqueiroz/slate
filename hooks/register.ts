@@ -1,6 +1,9 @@
-import { type Io, assumirTrava, carregar, renovarTrava } from './armazenamento'
+import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
-import { type CtxFerramenta, FERRAMENTAS, tratarFerramenta } from './ferramentas'
+import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
+import { ErroCaderno, adicionarBacklog, adicionarTarefas, definirObjetivo, marcarTarefa, usarBacklogComoObjetivo } from './operacoes'
+import { desenharPainel } from './painel'
+import type { Caderno } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
 const PAINEL = 'caderno'
@@ -21,6 +24,10 @@ const SEM_TEXTO = 'Escreva o texto depois do comando, por exemplo /nota cor do h
 // Estado desta sessão. A fonte da verdade é o CADERNO.md, relido a cada mudança.
 let somenteLeitura = false
 let versionar = false
+// Um objetivo ficou aberto de uma sessão anterior: o painel pergunta o que fazer.
+let perguntarContinuar = false
+
+const RESUMO_SEM_FECHAR = 'Fechada sem resumo (a sessão terminou sem /fechar).'
 
 /** O Io do armazenamento, feito a partir do $ deste hook. */
 function criarIo($): Io {
@@ -61,6 +68,7 @@ export function register(on, options) {
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
+    perguntarContinuar = (await carregar(io)).objetivo !== null
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
     for (const comando of COMANDOS) {
@@ -70,7 +78,52 @@ export function register(on, options) {
         // nome já usado por outro comando: segue sem ele
       }
     }
+    // Abre o painel sem esperar: o hook tem limite de tempo. Sem espaço na tela, segue sem ele.
+    void $.ui.open({ id: PAINEL, title: 'Caderno' }).catch(() => undefined)
     return next(e)
+  })
+
+  on('ui.render', { component: 'Pane' }, async ($, e, next) => {
+    if (e.requestId !== PAINEL) return next(e)
+    const io = criarIo($)
+    const caderno = await carregar(io)
+
+    /** Roda uma ação do painel: muda o caderno e redesenha; um erro do caderno vira aviso. */
+    const agir = async (fn: (c: Caderno, d: { hoje: string; branch?: string }) => Caderno) => {
+      try {
+        const ctx = await criarCtx($)
+        const d = { hoje: hojeLocal(ctx.agoraMs), branch: await lerBranch(io) }
+        await alterar(io, ctx, (c) => fn(c, d))
+      } catch (erro) {
+        if (!(erro instanceof ErroCaderno)) throw erro
+        $.ui.toast(erro.message)
+      }
+    }
+    const comTexto = (fn: (c: Caderno, t: string, d: { hoje: string; branch?: string }) => Caderno) => (t: string) =>
+      t.trim() ? agir((c, d) => fn(c, t, d)) : undefined
+
+    return desenharPainel($.ui.resolve(e), { caderno, somenteLeitura, perguntarContinuar }, {
+      definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
+      adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
+      adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
+      usarBacklog: (i) => agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch)),
+      alternarTarefa: (n) =>
+        agir((c) => marcarTarefa(c, n, c.tarefas[n - 1]?.estado === 'feita' ? 'pendente' : 'feita')),
+      continuar: () => {
+        perguntarContinuar = false
+        $.ui.invalidate('ui.render')
+      },
+      fecharAnterior: async () => {
+        perguntarContinuar = false
+        try {
+          await fecharEGravar(io, await criarCtx($), { resumo: RESUMO_SEM_FECHAR, decisoes: [] })
+        } catch (erro) {
+          if (!(erro instanceof ErroCaderno)) throw erro
+          $.ui.toast(erro.message)
+          $.ui.invalidate('ui.render')
+        }
+      },
+    })
   })
 
   on('command.run', { command: 'caderno' }, async ($) => {
