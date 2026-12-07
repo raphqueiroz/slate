@@ -31,7 +31,13 @@ O painel tem três abas: **Planning** (objetivo, tarefas e backlog), **Notes** e
 
 O cabeçalho mostra o objetivo, a branch, a data de início e há quanto tempo esta sessão começou. Numa segunda linha, só quando há algo, aparecem os arquivos com alterações não commitadas, os commits feitos desde o início do objetivo e as tarefas bloqueadas, em vermelho. O git é lido no máximo a cada 5 segundos, a cada minuto e no fim de cada turno.
 
-Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas ficam escondidas por padrão ("Show done" mostra), e a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor volta ao mesmo campo.
+Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas ficam escondidas por padrão ("Show done" mostra), e a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor continua no mesmo campo para a próxima. Quando o painel pega o teclado, o cursor começa em New task (ou no campo do objetivo, se não houver objetivo).
+
+Tocar numa tarefa ou ideia abre a tela dela: Back no topo e, no rodapé, as ações. Rename troca o título; Edit abre o detalhe; numa tarefa, Mark done; numa ideia, Promote leva a ideia para as tarefas desta sessão, com o detalhe, e a tira do backlog (sem objetivo ativo, a ideia oferece "use as goal" no lugar). Delete apaga, sempre com uma pergunta antes.
+
+### History
+
+Cada sessão fechada aparece com o objetivo, uma minibarra de progresso e a data. Tocar numa sessão abre a tela dela, só de leitura: branch, datas, progresso, resumo, decisões e tarefas, lidos do arquivo que o `/fechar` grava em `caderno/sessoes/`. Se o arquivo não existir mais, a tela avisa.
 
 ### Notes
 
@@ -46,7 +52,8 @@ Com o painel em foco (`/caderno`, ou um clique nele):
 | `n` | Nova tarefa (ou o objetivo, se não houver) | Não, ao confirmar que apaga |
 | `i` | Nova ideia | |
 | `h` | Esconder ou mostrar as feitas | |
-| `p` | Sessões anteriores | |
+| `p` | Sessões anteriores | Promover a ideia a tarefa |
+| `r` | | Renomear a tarefa ou a ideia |
 | `b` | | Voltar |
 | `x` | | Marcar ou desmarcar a tarefa |
 | `u` | | Usar a ideia como objetivo |
