@@ -31,7 +31,7 @@ const chamar = async ($, nome: string, args: Record<string, unknown> = {}) =>
 
 test('session.start registra as seis ferramentas', async ($, on) => {
   const { registradas } = await iniciar($, on)
-  expect(registradas.sort()).toEqual(['backlog_add', 'end', 'goal', 'read', 'task_mark', 'tasks_add'])
+  expect(registradas.sort()).toEqual(['backlog_add', 'backlog_delete', 'backlog_promote', 'end', 'goal', 'read', 'task_mark', 'tasks_add'])
 })
 
 test('objetivo registra e grava com branch e data', async ($, on) => {
@@ -123,7 +123,7 @@ test('objetivo registrado no master também sugere (numa branch de feature, não
 })
 
 test('Slate: as ferramentas têm nomes, argumentos e descrições em inglês', () => {
-  expect(FERRAMENTAS.map((f) => f.name)).toEqual(['read', 'goal', 'tasks_add', 'task_mark', 'backlog_add', 'end'])
+  expect(FERRAMENTAS.map((f) => f.name)).toEqual(['read', 'goal', 'tasks_add', 'task_mark', 'backlog_add', 'backlog_promote', 'backlog_delete', 'end'])
   const marcar = FERRAMENTAS.find((f) => f.name === 'task_mark')?.inputSchema as { properties: { state: { enum: string[] } }; required: string[] }
   expect(marcar.properties.state.enum).toEqual(['pending', 'in_progress', 'done', 'blocked'])
   expect(marcar.required).toEqual(['number', 'state'])
@@ -148,4 +148,25 @@ test('Slate: sem trava, duas sessões na mesma pasta gravam; cada gravação rel
   d.set(chave, (d.get(chave) as string).replace('- a', '- a\n- da outra sessão'))
   await chamar($, 'backlog_add', { text: 'b' })
   expect(ler(d, 'SLATE.md')).toContain('- a\n- da outra sessão\n- b')
+})
+
+test('backlog_promote leva a ideia (pela posição) para as tarefas, com o detalhe, e a tira do backlog', async ($, on) => {
+  const { d } = await iniciar($, on, { arquivos: { 'SLATE.md': '## Goal\nx\n\n## Tasks\n- [ ] a\n\n## Backlog\n- cor\n- frete\n  > pelo CEP\n' } })
+  expect(await chamar($, 'backlog_promote', { number: 2 })).toBe('Ideia 2 virou a tarefa 2: "frete". Progresso: 0/2.')
+  const md = ler(d, 'SLATE.md') as string
+  expect(md).toContain('## Tasks\n- [ ] a\n- [ ] frete\n  > pelo CEP')
+  expect(md).toContain('## Backlog\n- cor\n')
+  expect(md).not.toContain('- frete\n  > pelo CEP\n\n## History')
+})
+
+test('backlog_promote sem objetivo ativo recusa', async ($, on) => {
+  await iniciar($, on, { arquivos: { 'SLATE.md': '## Backlog\n- cor\n' } })
+  expect(await chamar($, 'backlog_promote', { number: 1 })).toBe('Erro: Não há objetivo ativo: defina o objetivo antes de promover uma ideia.')
+})
+
+test('backlog_delete apaga a ideia pela posição; posição inválida dá erro', async ($, on) => {
+  const { d } = await iniciar($, on, { arquivos: { 'SLATE.md': '## Backlog\n- cor\n- frete\n' } })
+  expect(await chamar($, 'backlog_delete', { number: 1 })).toBe('Ideia 1 apagada: "cor".')
+  expect(ler(d, 'SLATE.md')).toContain('## Backlog\n- frete\n')
+  expect(await chamar($, 'backlog_delete', { number: 5 })).toBe('Erro: Item 5 do backlog não existe.')
 })

@@ -5,12 +5,14 @@ import {
   ErroCaderno,
   adicionarBacklog,
   adicionarTarefas,
+  apagarIdeia,
   definirObjetivo,
   ehBranchPrincipal,
   fecharSessao,
   marcarTarefa,
   nomeDeBranch,
   progresso,
+  promoverIdeia,
 } from './operacoes'
 import type { Caderno, Estado } from './tipos'
 
@@ -69,6 +71,19 @@ export const FERRAMENTAS = [
       properties: { text: { type: 'string' }, detail: { type: 'string', description: 'Optional: a short detail for the idea.' } },
       required: ['text'],
     },
+    isDeferred: false,
+  },
+  {
+    name: 'backlog_promote',
+    description:
+      'Turns a backlog idea into a task of the current goal, keeping its detail, and removes it from the backlog. Use it when an approved plan includes something already in the backlog, instead of adding a duplicate task. number is its position in the backlog (1 = first), as read shows it.',
+    inputSchema: { type: 'object', properties: { number: { type: 'integer' } }, required: ['number'] },
+    isDeferred: false,
+  },
+  {
+    name: 'backlog_delete',
+    description: 'Deletes a backlog idea that is done or no longer wanted. number is its position in the backlog (1 = first), as read shows it.',
+    inputSchema: { type: 'object', properties: { number: { type: 'integer' } }, required: ['number'] },
     isDeferred: false,
   },
   {
@@ -149,6 +164,19 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
         const detalhe = args.detail === undefined ? undefined : texto(args.detail)
         await alterar(io, ctx, (c) => adicionarBacklog(c, t, detalhe))
         return `Guardado no backlog: "${t}".`
+      }
+      case 'backlog_promote': {
+        const n = Number(args.number)
+        const antes = await carregar(io)
+        if (!antes.objetivo) throw new ErroCaderno('Não há objetivo ativo: defina o objetivo antes de promover uma ideia.')
+        const c = await alterar(io, ctx, (c) => promoverIdeia(c, n - 1))
+        return `Ideia ${n} virou a tarefa ${c.tarefas.length}: "${c.tarefas.at(-1)?.texto}". ${textoProgresso(c)}`
+      }
+      case 'backlog_delete': {
+        const n = Number(args.number)
+        const ideia = (await carregar(io)).backlog[n - 1]
+        await alterar(io, ctx, (c) => apagarIdeia(c, n - 1))
+        return `Ideia ${n} apagada: "${ideia?.texto}".`
       }
       case 'end': {
         const decisoes = Array.isArray(args.decisions) ? args.decisions.map(texto) : []

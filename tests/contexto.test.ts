@@ -30,7 +30,7 @@ test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () =
   expect(t).toContain('Tarefas 1/2:\n1. [x] a\n2. [ ] b')
   expect(t).toContain('Backlog: 1 itens guardados (não executar sem o Raph pedir).')
   expect(t).toContain(
-    'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add. O Raph encerra a sessão com /end.',
+    'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add; um passo do plano que já está no backlog vira tarefa com mcp__slate__backlog_promote, e uma ideia que não serve mais sai com mcp__slate__backlog_delete. O Raph encerra a sessão com /end.',
   )
 })
 
