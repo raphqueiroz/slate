@@ -63,6 +63,11 @@ let objetivoAnterior: string | null = null
 let aba: Aba = 'tarefas'
 let feitasEscondidas = true
 let digitando = false
+// O campo que deve receber o foco de volta depois do próximo desenho. O motor guarda a
+// posição do anel de foco, não o elemento: uma tarefa nova entra antes do campo New task e
+// a posição passaria a apontar para ela. Pedir o foco pelo nome, depois de desenhar, corrige.
+let focoPendente: string | null = null
+const FOCO_DEPOIS_MS = 60
 let editandoNotas = false
 let editandoDetalhe = false
 let renomeando = false
@@ -275,6 +280,14 @@ export function register(on, options) {
 
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PAINEL) return next(e)
+    if (focoPendente) {
+      const campo = focoPendente
+      focoPendente = null
+      // Este desenho já tem o item novo; o pedido sai depois que ele estiver na tela
+      $.clock.after(FOCO_DEPOIS_MS, () => {
+        void $.ui.focus({ requestId: PAINEL, key: campo }).catch(() => undefined)
+      })
+    }
     const io = criarIo($)
     await revisarTrava($)
     const caderno = await carregar(io)
@@ -304,6 +317,11 @@ export function register(on, options) {
       digitando = CAMPOS.has(campo)
       $.ui.invalidate('ui.render')
       return $.ui.focus({ requestId: PAINEL, key: campo }).catch(() => undefined)
+    }
+    // Depois de gravar: o próximo desenho devolve o foco ao campo (ver focoPendente)
+    const devolverFoco = (campo: string) => {
+      focoPendente = campo
+      $.ui.invalidate('ui.render')
     }
     const comTexto = (fn: (c: Caderno, t: string, d: { hoje: string; branch?: string }) => Caderno) => (t: string) =>
       t.trim() ? agir((c, d) => fn(c, t, d)) : undefined
@@ -336,15 +354,14 @@ export function register(on, options) {
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
-      // Como no cc-todo: o Enter devolve na hora e ninguém pede o foco de novo, então o
-      // cursor fica no campo. Esperar a gravação e depois pedir o foco o tirava dali.
+      // O Enter devolve na hora; gravado o item, o foco volta ao campo depois do desenho
       adicionarTarefa: (t) => {
         digitando = true
-        void comTexto((c, x) => adicionarTarefas(c, [x]))(t)
+        void Promise.resolve(comTexto((c, x) => adicionarTarefas(c, [x]))(t)).then(() => devolverFoco('nova-tarefa'))
       },
       adicionarIdeia: (t) => {
         digitando = true
-        void comTexto((c, x) => adicionarBacklog(c, x))(t)
+        void Promise.resolve(comTexto((c, x) => adicionarBacklog(c, x))(t)).then(() => devolverFoco('nova-ideia'))
       },
       promoverIdeia: (i) => {
         aberto = null
