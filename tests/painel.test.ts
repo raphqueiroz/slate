@@ -717,23 +717,14 @@ test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, 
 
 // --- Tarefa atual ---
 
-test('a tarefa atual (a primeira em andamento) ganha ▸ na cor de destaque', async ($, on) => {
+test('não há marcador ▸: o status vem do próprio sinal, e ◐ fica laranja', async ($, on) => {
   const { ui } = await abrir($, on, {
     arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [~] c\n' },
   })
-  const marcas = await ui.findAll({ type: 'Text', text: exato('▸') })
-  expect(marcas).toHaveLength(1)
-  expect(marcas[0].props.color).toBe('claude')
-  const ordem = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
-  expect(ordem.indexOf('▸')).toBe(ordem.indexOf('c') - 3) // ▸, sinal, número, nome
-})
-
-test('sem tarefa em andamento, a atual é a primeira pendente; tudo feito, nenhuma', async ($, on) => {
-  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' } })
-  expect(await ui.findAll({ type: 'Text', text: exato('▸') })).toHaveLength(1)
-  await ui.press({ key: 'continuar' })
-  await ui.press({ key: 't-2' })
   expect(await ui.findAll({ type: 'Text', text: exato('▸') })).toHaveLength(0)
+  expect((await ui.find({ type: 'Text', text: exato('◐') }))?.props.color).toBe('claude')
+  const ordem = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(ordem.indexOf('◐')).toBe(ordem.indexOf('c') - 2) // sinal, número, nome
 })
 
 // --- Atalhos ---
@@ -806,27 +797,29 @@ test('a barra desliza até o novo tamanho', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato(' 1/2') })).toBeDefined()
 })
 
-test('enquanto o Claude trabalha, o ▸ da tarefa atual pulsa devagar, e para no fim do turno', async ($, on) => {
-  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
-  const corDoMarcador = async () => (await ui.find({ type: 'Text', text: exato('▸') }))?.props.color
-  expect(await corDoMarcador()).toBe('claude')
+test('enquanto o Claude trabalha, o ◐ das tarefas em andamento pisca devagar, e para no fim do turno', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [~] a\n- [ ] b\n' } })
+  const cor = async () => (await ui.find({ type: 'Text', text: exato('◐') }))?.props.color
+  const corPendente = async () => (await ui.find({ type: 'Text', text: exato('○') }))?.props.color
+  expect(await cor()).toBe('claude')
   await $.turn.start({ text: 'oi', turnId: 't1' })
   await relogio.advance(700)
-  expect(await corDoMarcador()).toBe('inactive')
+  expect(await cor()).toBe('inactive')
+  expect(await corPendente()).toBe('inactive')
   await relogio.advance(700)
-  expect(await corDoMarcador()).toBe('claude')
+  expect(await cor()).toBe('claude')
   await relogio.advance(700)
   await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' })
-  expect(await corDoMarcador()).toBe('claude')
+  expect(await cor()).toBe('claude')
   await relogio.advance(2000)
-  expect(await corDoMarcador()).toBe('claude')
+  expect(await cor()).toBe('claude')
 })
 
-test('turnos de subagentes não fazem o marcador pulsar', async ($, on) => {
-  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+test('turnos de subagentes não fazem o ◐ piscar', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [~] a\n' } })
   await $.turn.start({ text: '', turnId: 't2', agentId: 'sub' })
   await relogio.advance(700)
-  expect((await ui.find({ type: 'Text', text: exato('▸') }))?.props.color).toBe('claude')
+  expect((await ui.find({ type: 'Text', text: exato('◐') }))?.props.color).toBe('claude')
 })
 
 // --- Som ---

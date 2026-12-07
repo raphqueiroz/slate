@@ -29,7 +29,7 @@ export type VistaPainel = {
   barra: number
   /** As tarefas (de 0) que acabaram de ser feitas e brilham por um instante. */
   brilhando: number[]
-  /** Enquanto o Claude trabalha, o marcador pisca: false é a fase apagada. */
+  /** Enquanto o Claude trabalha, o ◐ das tarefas em andamento pisca: false é a fase apagada. */
   marcadorAceso: boolean
   /** Um campo de digitar tem o foco: as letras não viram atalhos. */
   digitando: boolean
@@ -182,12 +182,6 @@ export function duracao(minutos: number): string {
   return h ? `${h}h ${m}m` : `${m}m`
 }
 
-/** A tarefa atual: a primeira em andamento ou, sem nenhuma, a primeira pendente. */
-export function tarefaAtual(c: Caderno): number {
-  const andando = c.tarefas.findIndex((t) => t.estado === 'andamento')
-  return andando >= 0 ? andando : c.tarefas.findIndex((t) => t.estado === 'pendente')
-}
-
 export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel) {
   const { Box, Text, Button, Input } = ui
   const { caderno: c, somenteLeitura, idioma } = v
@@ -272,18 +266,18 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     }
     saida.push(Box({ flexDirection: 'column', marginTop: 1, children: cabeca }))
 
-    const atual = tarefaAtual(c)
     const linhas: unknown[] = []
     c.tarefas.forEach((tarefa, i) => {
       const n = i + 1
       const feita = tarefa.estado === 'feita'
       if (feita && v.feitasEscondidas) return
-      const sinal = t(SINAL[tarefa.estado].texto, { color: SINAL[tarefa.estado].cor })
+      // Enquanto o Claude trabalha, o ◐ das tarefas em andamento pisca
+      const piscando = tarefa.estado === 'andamento' && !v.marcadorAceso
+      const sinal = t(SINAL[tarefa.estado].texto, { color: piscando ? SECUNDARIO : SINAL[tarefa.estado].cor })
       const estilo = v.brilhando.includes(i) ? { color: DESTAQUE } : feita ? { color: SECUNDARIO, strikethrough: true } : {}
       linhas.push(
         linha(
           { columnGap: 1 },
-          i === atual ? t('▸', { color: v.marcadorAceso ? DESTAQUE : SECUNDARIO }) : t(' '),
           editavel ? Button({ key: 't-' + n, plain: true, onPress: () => acoes.alternarTarefa(n), children: [sinal] }) : sinal,
           cinza(`${n}.`),
           nomeQueAbre('abrir-t-' + n, { tipo: 'tarefa', indice: i }, tarefa.texto, estilo),
