@@ -34,8 +34,8 @@ function chave(titulo: string): string {
 
 function semFimEmBranco(linhas: string[]): string[] {
   const copia = [...linhas]
-  while (copia.length > 0 && copia[copia.length - 1].trim() === '') copia.pop()
-  while (copia.length > 0 && copia[0].trim() === '') copia.shift()
+  while (copia.length > 0 && (copia.at(-1) ?? '').trim() === '') copia.pop()
+  while (copia.length > 0 && (copia[0] ?? '').trim() === '') copia.shift()
   return copia
 }
 
@@ -47,9 +47,9 @@ function lerObjetivo(linhas: string[]): Objetivo | null {
     if (t === '' || VAZIOS.has(t)) continue
     const comentario = /^<!--(.*)-->$/.exec(t)
     if (comentario) {
-      for (const parte of comentario[1].split('·')) {
+      for (const parte of (comentario[1] ?? '').split('·')) {
         const m = /^\s*([^:]+):\s*(.*?)\s*$/.exec(parte)
-        if (m) meta[chave(m[1])] = m[2]
+        if (m) meta[chave(m[1] ?? '')] = m[2] ?? ''
       }
       continue
     }
@@ -78,12 +78,12 @@ function itens(linhas: string[]): Ideia[] {
     // Uma linha "> " logo abaixo de um item é o detalhe dele
     const detalhe = /^>\s?(.*)$/.exec(t)
     if (detalhe && continua && ultimo) {
-      const d = detalhe[1].trim()
+      const d = (detalhe[1] ?? '').trim()
       if (d) ultimo.detalhe = ultimo.detalhe ? ultimo.detalhe + '\n' + d : d
       continue
     }
     const m = /^[-*]\s+(.*)$/.exec(t)
-    if (m) saida.push({ texto: m[1] })
+    if (m) saida.push({ texto: m[1] ?? '' })
     else if (continua && ultimo) ultimo.texto += ' ' + t
     else saida.push({ texto: t })
     continua = true
@@ -100,7 +100,7 @@ function lerTarefas(linhas: string[]): Tarefa[] {
   const saida: Tarefa[] = []
   for (const { texto, detalhe } of itens(linhas)) {
     const m = /^\[([ ~xX!])\]\s+(.*)$/.exec(texto)
-    const tarefa: Tarefa = m ? { texto: m[2], estado: ESTADO_DO_MARCADOR[m[1]] } : { texto, estado: 'pendente' }
+    const tarefa: Tarefa = m ? { texto: m[2] ?? '', estado: ESTADO_DO_MARCADOR[m[1] ?? ' '] ?? 'pendente' } : { texto, estado: 'pendente' }
     if (detalhe) tarefa.detalhe = detalhe
     saida.push(tarefa)
   }
@@ -113,10 +113,10 @@ function lerHistorico(linhas: string[]): LinhaHistorico[] {
     // O objetivo pode ter " · ": o progresso é o último campo "f/t", lido da direita.
     const partes = item.split(' · ').map((p) => p.trim())
     let k = partes.length - 1
-    while (k >= 2 && !/^\d+\/\d+$/.test(partes[k])) k--
+    while (k >= 2 && !/^\d+\/\d+$/.test(partes[k] ?? '')) k--
     if (k < 2) continue
-    const [feitas, total] = partes[k].split('/').map(Number)
-    const linha: LinhaHistorico = { data: partes[0], objetivo: partes.slice(1, k).join(' · '), feitas, total }
+    const [feitas = 0, total = 0] = (partes[k] ?? '').split('/').map(Number)
+    const linha: LinhaHistorico = { data: partes[0] ?? '', objetivo: partes.slice(1, k).join(' · '), feitas, total }
     if (k < partes.length - 1) linha.arquivo = partes.slice(k + 1).join(' · ')
     saida.push(linha)
   }
@@ -134,8 +134,8 @@ export function lerCaderno(md: string): Caderno {
   const topo: string[] = []
   for (const linha of md.replace(/\r\n/g, '\n').split('\n')) {
     const titulo = /^##\s+(.*)$/.exec(linha)
-    if (titulo) secoes.push({ titulo: titulo[1].trim(), linhas: [] })
-    else if (secoes.length > 0) secoes[secoes.length - 1].linhas.push(linha)
+    if (titulo) secoes.push({ titulo: (titulo[1] ?? '').trim(), linhas: [] })
+    else if (secoes.length > 0) secoes.at(-1)?.linhas.push(linha)
     else if (!/^#\s+(Caderno|Slate)\s*$/i.test(linha.trim())) topo.push(linha)
   }
   // Texto escrito antes da primeira seção vai para as notas, depois do que já estava lá.
@@ -216,9 +216,9 @@ export function lerSessao(md: string): DadosSessao {
   for (const l of linhas) {
     const m = /^##\s+(.+?)\s*$/.exec(l)
     if (m) {
-      atual = chave(m[1])
+      atual = chave(m[1] ?? '')
       secoes[atual] = []
-    } else if (atual) secoes[atual].push(l)
+    } else if (atual) secoes[atual]?.push(l)
     else cabeca.push(l)
   }
   const dados: DadosSessao = { resumo: '', decisoes: [], tarefas: [] }

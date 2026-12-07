@@ -1,3 +1,5 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { montarContexto } from '../hooks/contexto'
 import { CADERNO_VAZIO } from '../hooks/formato'
@@ -97,7 +99,7 @@ test('o que o Claude lê vem em inglês e não cita o Raph', () => {
   }
 })
 
-async function mensagem($, on) {
+async function mensagem($: Engine, on: On) {
   disco(on, { 'CADERNO.md': '## Objetivo\ncheckout\n' })
   store(on)
   sessao(on)
@@ -207,7 +209,7 @@ test('sem objetivo: só a branch atual, sem foco', () => {
   expect(t.join('\n')).not.toContain('Foco:')
 })
 
-async function mensagem($, on, g: Parameters<typeof git>[1]) {
+async function mensagem($: Engine, on: On, g: Parameters<typeof git>[1]) {
   disco(on, { 'CADERNO.md': '## Objetivo\ncheckout\n' })
   store(on)
   sessao(on)

@@ -1,3 +1,5 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 // Apoio para os testes: um disco em memória, um store em memória e git falso.
 
 export type Disco = Map<string, string>
@@ -14,7 +16,7 @@ export function ler(d: Disco, p: string): string | undefined {
 }
 
 /** Responde $.fs.read, $.fs.write e $.fs.exists a partir de um Map. */
-export function disco(on, inicial: Record<string, string> = {}): Disco {
+export function disco(on: On, inicial: Record<string, string> = {}): Disco {
   const d: Disco = new Map(Object.entries(inicial))
   on('fs.exists', ($, e) => ({ value: achar(d, e.path) !== undefined }))
   on('fs.read', ($, e) => {
@@ -29,7 +31,7 @@ export function disco(on, inicial: Record<string, string> = {}): Disco {
 }
 
 /** Responde $.store.get e $.store.set a partir de um Map. */
-export function store(on, inicial: Record<string, unknown> = {}): Map<string, unknown> {
+export function store(on: On, inicial: Record<string, unknown> = {}): Map<string, unknown> {
   const s = new Map<string, unknown>(Object.entries(inicial))
   on('store.get', ($, e) => ({ value: s.get(e.key) }))
   on('store.set', ($, e) => {
@@ -40,14 +42,14 @@ export function store(on, inicial: Record<string, unknown> = {}): Map<string, un
 }
 
 /** Sessão falsa: id e pasta. */
-export function sessao(on, id = 'eu', cwd = '/work') {
+export function sessao(on: On, id = 'eu', cwd = '/work') {
   on('session.id', () => ({ value: id }))
   on('session.cwd', () => ({ value: cwd }))
 }
 
 /** Git falso. `repo: false` simula pasta sem git; `ausente: true`, git não instalado. */
 export function git(
-  on,
+  on: On,
   o: { repo?: boolean; ausente?: boolean; branch?: string; status?: string; commits?: number; chamadas?: string[] } = {},
 ) {
   const repo = o.repo ?? true

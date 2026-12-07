@@ -1,3 +1,5 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { disco, git, ler, sessao, store } from './apoio'
 
@@ -24,8 +26,8 @@ const SO_LEITURA = 'Open in another session — read only'
 const PT = { options: { language: 'Português' } }
 
 async function abrir(
-  $,
-  on,
+  $: Engine,
+  on: On,
   o: {
     arquivos?: Record<string, string>
     kv?: Record<string, unknown>

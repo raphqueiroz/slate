@@ -55,7 +55,7 @@ function montarLinhas(c: Caderno, o: { branch?: string }): string[] {
     if (c.historico.length) {
       const h = c.historico.map((l) => `${l.data} · ${l.objetivo} · ${l.feitas}/${l.total}`)
       linhas.push(`Recent sessions: ${emLinha(h, MAX_HISTORICO)}`)
-      const ultimo = c.historico[0].arquivo
+      const ultimo = c.historico[0]?.arquivo
       if (ultimo) linhas.push(`Summary and decisions of the last session: ${ultimo} (read it if the user wants to continue from there).`)
     }
     linhas.push(...linhaNotas(c))

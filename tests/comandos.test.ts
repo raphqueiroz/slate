@@ -1,10 +1,12 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { textoFechar } from '../hooks/register'
 import { disco, git, ler, sessao, store } from './apoio'
 
 const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
 
-async function iniciar($, on, arquivos: Record<string, string> = {}) {
+async function iniciar($: Engine, on: On, arquivos: Record<string, string> = {}) {
   const d = disco(on, arquivos)
   store(on)
   sessao(on)

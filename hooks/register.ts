@@ -21,7 +21,8 @@ import {
   progresso,
   usarBacklogComoObjetivo,
 } from './operacoes'
-import { type Aba, type Aberto, desenharPainel, tamanhoBarra, tracosCheios } from './painel'
+import { type Aba, type Aberto, type Elementos, desenharPainel, tamanhoBarra, tracosCheios } from './painel'
+import type { EngineInterface, Register } from 'claude-code'
 import type { Caderno, DadosSessao, Idioma } from './tipos'
 
 // O nome do plugin: as ferramentas que o Claude vê se chamam mcp__<plugin>__<ferramenta>
@@ -85,11 +86,11 @@ const TEXTOS_COMANDOS = {
 function comandos(idioma: Idioma) {
   const tx = TEXTOS_COMANDOS[idioma]
   return [
-    { name: 'slate', description: tx.slate, immediate: true },
+    { name: 'slate', description: tx.slate, immediate: true as const },
     { name: 'goal', description: tx.goal, argumentHint: '<goal>' },
-    { name: 'task', description: tx.task, argumentHint: '<task>', immediate: true },
-    { name: 'idea', description: tx.idea, argumentHint: '<idea>', immediate: true },
-    { name: 'note', description: tx.note, argumentHint: '<note>', immediate: true },
+    { name: 'task', description: tx.task, argumentHint: '<task>', immediate: true as const },
+    { name: 'idea', description: tx.idea, argumentHint: '<idea>', immediate: true as const },
+    { name: 'note', description: tx.note, argumentHint: '<note>', immediate: true as const },
     { name: 'end', description: tx.end },
   ]
 }
@@ -161,7 +162,7 @@ function pararTimers() {
   timerPulso = null
 }
 
-function tocar($, asset: string) {
+function tocar($: EngineInterface, asset: string) {
   if (!sons) return
   void Promise.resolve()
     .then(() => $.audio.play({ asset }, { gain: 0.6 }))
@@ -172,7 +173,7 @@ function tocar($, asset: string) {
  * Depois de cada mudança feita por esta sessão: a tarefa recém-feita brilha e
  * faz um tique; todas feitas, ou a sessão fechada, tocam o acorde.
  */
-function reagirMudanca($, depois: Caderno) {
+function reagirMudanca($: EngineInterface, depois: Caderno) {
   const antes = ultimo
   ultimo = depois
   if (!antes) return
@@ -195,7 +196,7 @@ function reagirMudanca($, depois: Caderno) {
 }
 
 /** A barra desliza até o valor novo em poucos passos, em vez de pular. */
-function moverBarra($, alvo: number) {
+function moverBarra($: EngineInterface, alvo: number) {
   alvoBarra = alvo
   if (barra === null) barra = alvo
   if (barra === alvo || timerBarra) return
@@ -218,7 +219,7 @@ function chaveObjetivo(c: Caderno): string | null {
 const RESUMO_SEM_FECHAR = 'Ended without a summary (the session ended without /end).'
 
 /** O Io do armazenamento, feito a partir do $ deste hook. */
-function criarIo($): Io {
+function criarIo($: EngineInterface): Io {
   return {
     existe: (p) => $.fs.exists(p),
     ler: (p) => $.fs.read(p),
@@ -231,7 +232,7 @@ function criarIo($): Io {
 }
 
 // Não há trava entre sessões: cada mudança relê o arquivo logo antes de gravar.
-async function criarCtx($): Promise<CtxFerramenta> {
+async function criarCtx($: EngineInterface): Promise<CtxFerramenta> {
   return {
     versionar,
     agoraMs: await $.clock.now(),
@@ -244,18 +245,18 @@ async function criarCtx($): Promise<CtxFerramenta> {
 }
 
 /** Mostra um aviso curto e não imprime nada na conversa. */
-function toast($, texto: string) {
+function toast($: EngineInterface, texto: string) {
   $.ui.toast(texto)
   return {}
 }
 
 // Grava as notas que o editor livre postou. Sem toast: um erro a cada tecla seria ruído.
-async function agirNotas($, texto: string) {
+async function agirNotas($: EngineInterface, texto: string) {
   await alterar(criarIo($), await criarCtx($), (c) => definirNotas(c, texto))
 }
 
 // O teclado foi para outro lugar: o editor de notas deixa de mostrar o cursor.
-function sairDoEditor($) {
+function sairDoEditor($: EngineInterface) {
   if (!notasComTeclado) return
   notasComTeclado = false
   saidasNotas += 1
@@ -263,7 +264,7 @@ function sairDoEditor($) {
   $.ui.invalidate('ui.render')
 }
 
-export function register(on, options) {
+export const register: Register = (on, options) => {
   versionar = options?.version === true
   idioma = options?.language === 'Português' ? 'pt' : 'en'
   sons = options?.sounds !== false
@@ -350,7 +351,8 @@ export function register(on, options) {
     const comTexto = (fn: (c: Caderno, t: string, d: { hoje: string; branch?: string }) => Caderno) => (t: string) =>
       t.trim() ? agir((c, d) => fn(c, t, d)) : undefined
 
-    return desenharPainel($.ui.resolve(e), {
+    // O editor livre (Client) só é desenhado onde há ponteiro: terminal em tela cheia ou desktop, que o têm
+    return desenharPainel($.ui.resolve(e) as Elementos, {
       caderno,
       perguntarContinuar: objetivoAnterior !== null && objetivoAnterior === chaveObjetivo(caderno),
       idioma,
@@ -514,7 +516,7 @@ export function register(on, options) {
     }
     if (e.element !== 'editor-notas') sairDoEditor($)
     return next(e)
-  })
+  }).catch(($, e, next) => next(e))
 
   // Um botão apertado no painel também tira o teclado do editor de notas.
   on('ui.press', { requestId: PAINEL }, async ($, e, next) => {
@@ -565,14 +567,14 @@ export function register(on, options) {
   on('command.run', { command: 'slate' }, async ($) => {
     await $.ui.open({ ...ABRIR, focus: true })
     return {}
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'idea' }, async ($, e) => {
     const tx = TEXTOS_COMANDOS[idioma]
     if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'backlog_add', { text: e.args }, await criarCtx($))
     return toast($, r.startsWith('Error: ') ? r.slice(6) : tx.ideiaGuardada)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'note' }, async ($, e) => {
     const tx = TEXTOS_COMANDOS[idioma]
@@ -585,14 +587,14 @@ export function register(on, options) {
       if (erro instanceof ErroCaderno) return toast($, erro.message)
       throw erro
     }
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'task' }, async ($, e) => {
     const tx = TEXTOS_COMANDOS[idioma]
     if (!e.args.trim()) return toast($, tx.semTexto)
     const r = await tratarFerramenta(criarIo($), 'tasks_add', { texts: [e.args] }, await criarCtx($))
     return toast($, r.startsWith('Error: ') ? r.slice(6) : tx.tarefaAdicionada)
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'goal' }, async ($, e) => {
     const tx = TEXTOS_COMANDOS[idioma]
@@ -604,7 +606,7 @@ export function register(on, options) {
     const objetivo = (await carregar(io)).objetivo?.texto ?? e.args.trim()
     const branch = await lerBranch(io)
     return { text: tx.objetivoDefinido(objetivo) + (ehBranchPrincipal(branch) ? tx.sugestaoBranch(nomeDeBranch(objetivo)) : '') }
-  })
+  }).catch(($, e, next) => next(e))
 
   on('command.run', { command: 'end' }, async ($) => {
     // Um comando não pode abrir um turno enquanto roda: o pedido sai num
@@ -613,18 +615,23 @@ export function register(on, options) {
       void $.prompt.submit({ text: textoFechar(idioma), asUser: true })
     })
     return {}
-  })
+  }).catch(($, e, next) => next(e))
 
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
     const texto = montarContexto(await carregar(io), { idioma, branch: await lerBranch(io) })
     return next({ ...e, context: [...(e.context ?? []), texto] })
-  })
+  }).catch(($, e, next) => next(e))
 
   on('tool.call', async ($, e, next) => {
     if (typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)) return next(e)
     const { tool, ...args } = e
     const result = await tratarFerramenta(criarIo($), tool.slice(PREFIXO_FERRAMENTA.length), args, await criarCtx($))
     return { result }
-  })
+  }).catch(($, e, next) =>
+    // Uma falha numa ferramenta do Slate vira um erro que o Claude lê; as outras ferramentas seguem
+    next.called || typeof e.tool !== 'string' || !e.tool.startsWith(PREFIXO_FERRAMENTA)
+      ? next(e)
+      : { result: 'Error: Slate could not run this tool.' },
+  )
 }

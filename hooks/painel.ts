@@ -1,6 +1,7 @@
 // O desenho do painel lateral: minimalista, sem caixas nem fundos, com linhas finas
 // e as cores do tema. Só monta a árvore; quem muda o caderno são as ações.
 import { progresso } from './operacoes'
+import type { RenderElement } from 'claude-code'
 import type { Caderno, DadosSessao, Estado, Idioma, LinhaHistorico } from './tipos'
 
 export type Aba = 'tarefas' | 'notas' | 'historico'
@@ -79,7 +80,11 @@ export type AcoesPainel = {
   editarDetalhe(): void
 }
 
-type Elementos = { Box; Text; Button; Input; Client }
+// Os elementos que o painel usa, como $.ui.resolve(e) os entrega; o desenho só os chama
+// com objetos de props, então o tipo de cada um fica aberto
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Elemento = (props: any) => RenderElement
+export type Elementos = { Box: Elemento; Text: Elemento; Button: Elemento; Input: Elemento; Client: Elemento }
 
 // Cores do tema do Claude Code: seguem o tema escolhido, sem fundo nem caixas.
 const DESTAQUE = 'claude'
@@ -236,7 +241,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   const tx = TEXTOS[idioma]
   const t = (texto: string, props: Record<string, unknown> = {}) => Text({ ...props, children: [texto] })
   const cinza = (texto: string, props: Record<string, unknown> = {}) => t(texto, { color: SECUNDARIO, ...props })
-  const linha = (props: Record<string, unknown>, ...children) => Box({ flexDirection: 'row', ...props, children })
+  const linha = (props: Record<string, unknown>, ...children: unknown[]) => Box({ flexDirection: 'row', ...props, children })
   const regua = () => Box({ marginTop: 1, children: [t('─'.repeat(Math.max(1, v.largura - 2 * MARGEM)), { color: LINHA })] })
   // Um atalho só vale quando nenhum campo de digitar tem o foco.
   const tecla = (k: string) => (v.digitando ? {} : { hotkey: k })
@@ -257,7 +262,8 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // Um item aberto: uma tela só com ele, como uma página nova
   const item = v.aberto ? itemAberto(v.aberto) : null
   if (item) return telaDoItem(item)
-  if (v.sessao && c.historico[v.sessao.indice]) return telaDaSessao(c.historico[v.sessao.indice], v.sessao.dados)
+  const sessaoAberta = v.sessao ? c.historico[v.sessao.indice] : undefined
+  if (v.sessao && sessaoAberta) return telaDaSessao(sessaoAberta, v.sessao.dados)
 
   const botaoAba = (id: Aba) =>
     Button({

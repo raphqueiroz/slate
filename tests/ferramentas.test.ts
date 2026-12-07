@@ -1,3 +1,5 @@
+import type { On } from 'claude-code'
+import type { Engine } from 'claude-code/testing'
 import { expect, mock, test } from 'claude-code/testing'
 import { FERRAMENTAS } from '../hooks/ferramentas'
 import { disco, git, ler, sessao, store } from './apoio'
@@ -6,7 +8,7 @@ const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
 const MIN = 60 * 1000
 
 /** Prepara stubs e dispara session.start, como Claude Code faria. */
-async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown>; branch?: string } = {}) {
+async function iniciar($: Engine, on: On, o: { arquivos?: Record<string, string>; kv?: Record<string, unknown>; branch?: string } = {}) {
   const d = disco(on, o.arquivos)
   const kv = store(on, o.kv)
   sessao(on)
