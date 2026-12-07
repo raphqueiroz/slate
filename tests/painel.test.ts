@@ -520,9 +520,32 @@ test('Hide done fica em cinza, alinhado à direita', async ($, on) => {
   const botao = await ui.find({ key: 'feitas' })
   expect(botao?.props).toMatchObject({ label: 'Hide done', hotkey: 'h' })
   expect((await ui.find({ type: 'Text', text: exato('Hide done') }))?.props.color).toBe('inactive')
-  // O botão vem logo dentro de uma linha alinhada à direita
+})
+
+test('o campo New task e o Hide done ficam na mesma linha, um em cada ponta', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
+  await ui.press({ key: 'continuar' })
+  const todos = await ui.findAll({})
+  const campo = todos.findIndex((el) => el.key === 'nova-tarefa')
+  const botao = todos.findIndex((el) => el.key === 'feitas')
+  // A linha que abre logo antes do campo e guarda os dois
+  let k = campo
+  while (k >= 0 && !(todos[k]?.type === 'Box' && todos[k]?.props.justifyContent === 'space-between')) k--
+  expect(k).toBeGreaterThanOrEqual(0)
+  expect(todos[k]?.props.flexDirection).toBe('row')
+  expect(campo - k).toBeLessThanOrEqual(2)
+  expect(botao).toBeGreaterThan(campo)
+  expect(botao - campo).toBeLessThanOrEqual(2)
+})
+
+test('só leitura: o Hide done fica sozinho, à direita', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
   const todos = await ui.findAll({})
   const i = todos.findIndex((el) => el.key === 'feitas')
+  expect(await ui.find({ key: 'nova-tarefa' })).toBe(undefined)
   expect(todos[i - 1]?.props.justifyContent).toBe('flex-end')
 })
 

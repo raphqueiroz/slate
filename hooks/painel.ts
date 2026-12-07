@@ -259,21 +259,28 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     })
     if (linhas.length) saida.push(Box({ flexDirection: 'column', marginTop: 1, children: linhas }))
 
-    if (editavel) saida.push(campo('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa))
-    if (feitas > 0) {
-      saida.push(
-        linha(
-          { justifyContent: 'flex-end' },
-          Button({
+    const botaoFeitas =
+      feitas > 0
+        ? Button({
             key: 'feitas',
             label: v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas,
             plain: true,
             ...tecla('h'),
             onPress: acoes.alternarFeitas,
             children: [cinza(v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas)],
-          }),
+          })
+        : null
+    // O campo da nova tarefa à esquerda e o Hide done à direita, na mesma linha
+    if (editavel) {
+      saida.push(
+        linha(
+          { justifyContent: 'space-between', columnGap: 2, marginTop: 1 },
+          Box({ flexGrow: 1, flexShrink: 1, children: [Input({ key: 'nova-tarefa', label: '+', placeholder: tx.novaTarefa, value: '', submitLabel: '', onSubmit: acoes.adicionarTarefa })] }),
+          ...(botaoFeitas ? [Box({ flexShrink: 0, children: [botaoFeitas] })] : []),
         ),
       )
+    } else if (botaoFeitas) {
+      saida.push(linha({ justifyContent: 'flex-end', marginTop: 1 }, botaoFeitas))
     }
     return saida
   }
