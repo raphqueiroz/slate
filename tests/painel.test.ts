@@ -26,7 +26,13 @@ const PT = { options: { idioma: 'Português' } }
 async function abrir(
   $,
   on,
-  o: { arquivos?: Record<string, string>; kv?: Record<string, unknown>; git?: { status?: string; commits?: number; chamadas?: string[] } } = {},
+  o: {
+    arquivos?: Record<string, string>
+    kv?: Record<string, unknown>
+    git?: { status?: string; commits?: number; chamadas?: string[] }
+    /** O terminal no modo de tela cheia, onde os cliques chegam ao painel. */
+    telaCheia?: boolean
+  } = {},
 ) {
   const d = disco(on, o.arquivos)
   store(on, o.kv)
@@ -45,7 +51,7 @@ async function abrir(
   on('turn.start', ($, e) => ({ turnId: e.turnId }))
   on('turn.complete', () => ({ text: '' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
-  const ui = await $.ui.mount(PANE)
+  const ui = await $.ui.mount(o.telaCheia ? { ...PANE, viewport: { ...PANE.viewport, isFullscreen: true } } : PANE)
   return { d, ui, relogio, sons }
 }
 
@@ -874,6 +880,50 @@ test('em português, a aba é Notas', PT, async ($, on) => {
   await ui.press({ key: 'aba-notas' })
   expect(await abaAtiva(ui, ['Planejamento', 'Notas', 'Histórico'])).toBe('Notas')
   expect((await ui.find({ key: 'notas' }))?.props.placeholder).toBe('Ideias e insights que ainda não vão para o backlog…')
+})
+
+// --- Notes: o editor livre, como no cc-todo ---
+
+test('em tela cheia, Notes é um editor livre: Enter quebra a linha e cada tecla já grava', async ($, on) => {
+  const { d, ui } = await abrir($, on, { telaCheia: true })
+  await ui.press({ key: 'aba-notas' })
+  expect(await ui.find({ key: 'notas' })).toBe(undefined)
+  expect(await ui.find({ key: 'editar-notas' })).toBe(undefined)
+  expect((await ui.find({ type: 'Client', key: 'editor-notas' }))?.props.module).toBe('hooks/editor-notas.ts')
+  for (const k of ['o', 'i', 'return', 'x']) await ui.key({ key: k, in: 'editor-notas' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Notas\noi\nx\n')
+})
+
+test('o editor livre começa com as notas que já existem e continua de onde estão', async ($, on) => {
+  const { d, ui } = await abrir($, on, { telaCheia: true, arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' } })
+  await ui.press({ key: 'aba-notas' })
+  // sem o teclado, as notas aparecem como texto
+  expect(await ui.find({ in: 'editor-notas', text: 'lembrar X' })).toBeDefined()
+  for (const k of ['space', 'e', ' ', 'Y']) await ui.key({ key: k, in: 'editor-notas' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Notas\nlembrar X e Y\n')
+  await ui.key({ key: 'backspace', in: 'editor-notas' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Notas\nlembrar X e\n')
+})
+
+test('o cursor do editor aparece com o teclado e some quando outro botão do painel é apertado', async ($, on) => {
+  const { ui } = await abrir($, on, { telaCheia: true })
+  await ui.press({ key: 'aba-notas' })
+  await ui.key({ key: 'a', in: 'editor-notas' })
+  const cursor = async () => (await ui.findAll({ in: 'editor-notas', type: 'Text' })).some((t) => t.props.inverse)
+  expect(await cursor()).toBe(true)
+  await ui.press({ key: 'aba-notas' })
+  expect(await cursor()).toBe(false)
+})
+
+test('em tela cheia e só leitura, Notes mostra o texto, sem editor', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    telaCheia: true,
+    arquivos: { 'CADERNO.md': '## Notas\nlembrar X\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'aba-notas' })
+  expect(await ui.find({ type: 'Client' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('lembrar X') })).toBeDefined()
 })
 
 // --- Cores do tema ---

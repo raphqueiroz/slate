@@ -35,7 +35,7 @@ Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso des
 
 ### Notes
 
-Um bloco livre de markdown para ditar ideias e registrar insights que ainda não estão prontos para o backlog. Fica no `CADERNO.md`, na seção `## Notas`, e vale entre sessões. O Claude recebe as notas no contexto, cortadas, sem tratá-las como tarefas. Com as notas vazias, o campo já aparece; com texto, `e` (Edit) abre o campo. Enter grava. Dentro das notas, use `###` para títulos: um `## ` viraria outra seção do caderno, então ele é gravado como `###`.
+Um bloco livre de markdown para ditar ideias e registrar insights que ainda não estão prontos para o backlog. Fica no `CADERNO.md`, na seção `## Notas`, e vale entre sessões. O Claude recebe as notas no contexto, cortadas, sem tratá-las como tarefas. Com o terminal em tela cheia (ou no app desktop), a aba é um editor livre, adaptado do cc-todo: digite direto, Enter quebra a linha, cada tecla já grava e Esc devolve o teclado ao prompt. A linha do cursor aparece crua e as outras formatadas em markdown. Fora da tela cheia, os cliques não chegam ao painel, então a aba usa um campo comum: com as notas vazias, ele já aparece; com texto, `e` (Edit) abre o campo, e Enter grava. Dentro das notas, use `###` para títulos: um `## ` viraria outra seção do caderno, então ele é gravado como `###`.
 
 ### Atalhos
 

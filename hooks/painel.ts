@@ -37,6 +37,12 @@ export type VistaPainel = {
   editandoNotas: boolean
   /** O detalhe do item aberto está no modo de edição. */
   editandoDetalhe: boolean
+  /** Os cliques chegam ao painel (app desktop, ou terminal em tela cheia): Notes vira o editor livre. */
+  ponteiro: boolean
+  /** O painel tem o teclado. */
+  painelEmFoco: boolean
+  /** Quantas vezes o teclado saiu do editor de notas (ver editor-notas.ts). */
+  saidasNotas: number
 }
 
 export type AcoesPainel = {
@@ -63,7 +69,7 @@ export type AcoesPainel = {
   editarDetalhe(): void
 }
 
-type Elementos = { Box; Text; Button; Input }
+type Elementos = { Box; Text; Button; Input; Client }
 
 // Cores do tema do Claude Code: seguem o tema escolhido, sem fundo nem caixas.
 const DESTAQUE = 'claude'
@@ -201,7 +207,7 @@ export function duracao(minutos: number): string {
 }
 
 export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel) {
-  const { Box, Text, Button, Input } = ui
+  const { Box, Text, Button, Input, Client } = ui
   const { caderno: c, somenteLeitura, idioma } = v
   const tx = TEXTOS[idioma]
   const editavel = !somenteLeitura
@@ -472,6 +478,22 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // Notes: um bloco livre. Lendo, o texto e o Edit; editando (ou vazio), o campo grande.
   function abaNotas(): unknown[] {
     const notas = c.notas
+    // Com cliques, o editor livre do cc-todo: Enter quebra a linha e cada tecla já grava
+    if (editavel && v.ponteiro) {
+      return [
+        Box({
+          marginTop: 1,
+          children: [
+            Client({
+              key: 'editor-notas',
+              module: './editor-notas.ts',
+              props: { texto: notas, saidas: v.saidasNotas, painelEmFoco: v.painelEmFoco, exemplo: tx.notasExemplo },
+              width: '100%',
+            }),
+          ],
+        }),
+      ]
+    }
     if (editavel && (v.editandoNotas || !notas)) {
       return [
         Box({

@@ -61,6 +61,11 @@ let feitasEscondidas = true
 let digitando = false
 let editandoNotas = false
 let editandoDetalhe = false
+// O editor livre de notas disse que tem o teclado, e nada o tirou desde então.
+let notasComTeclado = false
+let saidasNotas = 0
+// As notas gravam a cada tecla; uma fila mantém as gravações na ordem.
+let filaNotas: Promise<unknown> = Promise.resolve()
 let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
 let aberto: Aberto | null = null
@@ -192,6 +197,22 @@ function toast($, texto: string) {
   return {}
 }
 
+// Grava as notas que o editor livre postou. Sem toast: um erro a cada tecla seria ruído.
+async function agirNotas($, texto: string) {
+  const ctx = await criarCtx($)
+  if (ctx.somenteLeitura) return
+  await alterar(criarIo($), ctx, (c) => definirNotas(c, texto))
+}
+
+// O teclado foi para outro lugar: o editor de notas deixa de mostrar o cursor.
+function sairDoEditor($) {
+  if (!notasComTeclado) return
+  notasComTeclado = false
+  saidasNotas += 1
+  digitando = false
+  $.ui.invalidate('ui.render')
+}
+
 export function register(on, options) {
   versionar = options?.versionar === true
   idioma = options?.idioma === 'Português' ? 'pt' : 'en'
@@ -285,6 +306,9 @@ export function register(on, options) {
       digitando,
       editandoNotas,
       editandoDetalhe,
+      ponteiro: e.surface === 'desktop' || (e.surface === 'terminal' && e.viewport?.isFullscreen === true),
+      painelEmFoco: e.props?.isFocused === true,
+      saidasNotas,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
@@ -393,6 +417,30 @@ export function register(on, options) {
     if (agora !== digitando) {
       digitando = agora
       $.ui.invalidate('ui.render')
+    }
+    if (e.element !== 'editor-notas') sairDoEditor($)
+    return next(e)
+  })
+
+  // Um botão apertado no painel também tira o teclado do editor de notas.
+  on('ui.press', { requestId: PAINEL }, async ($, e, next) => {
+    if (e.element !== 'editor-notas') sairDoEditor($)
+    return next(e)
+  })
+
+  // O editor livre de notas posta o texto a cada tecla, e { comTeclado } quando pega o teclado.
+  on('ui.message', async ($, e, next) => {
+    if (e.element !== 'editor-notas') return next(e)
+    if (!notasComTeclado) {
+      notasComTeclado = true
+      digitando = true
+      $.ui.invalidate('ui.render')
+    }
+    const dados = e.data as { texto?: unknown } | null
+    if (dados && typeof dados.texto === 'string') {
+      const texto = dados.texto
+      filaNotas = filaNotas.then(() => agirNotas($, texto)).catch(() => undefined)
+      await filaNotas
     }
     return next(e)
   })
