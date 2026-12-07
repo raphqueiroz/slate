@@ -161,11 +161,11 @@ test('sem caixas nem fundos: só uma linha ─, a do rodapé; as seções se sep
   const atalho = todos.findIndex((el) => el.key === 'atalho-tarefa')
   expect(linha).toBeLessThan(atalho)
   expect(todos.slice(linha, atalho).some((el) => el.key)).toBe(false)
-  // os títulos Tasks e Backlog ganham 3 linhas de espaço acima, no lugar da linha
-  for (const titulo of ['Tasks', 'Backlog']) {
+  // Tasks fica a 1 linha da barra de progresso; Backlog ganha 3 linhas de espaço acima
+  for (const [titulo, espaco] of [['Tasks', 1], ['Backlog', 3]] as const) {
     const i = todos.findIndex((el) => el.type === 'Text' && el.text === titulo)
     const caixa = todos.slice(0, i).reverse().find((el) => el.type === 'Box' && el.props.marginTop)
-    expect(caixa?.props.marginTop).toBe(3)
+    expect(caixa?.props.marginTop).toBe(espaco)
   }
 })
 

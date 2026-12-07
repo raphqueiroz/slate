@@ -312,7 +312,8 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       )
     })
     // A seção Tasks, no mesmo formato do Backlog: linha, título laranja e a contagem
-    saida.push(Box({ marginTop: ESPACO_SECAO, children: [titulo(tx.tituloTarefas, total)] }))
+    // Tasks fica perto da barra de progresso, logo abaixo do cabeçalho
+    saida.push(Box({ marginTop: 1, children: [titulo(tx.tituloTarefas, total)] }))
     if (total === 0) saida.push(cinza(tx.nadaPorFazer))
     if (linhas.length) saida.push(Box({ flexDirection: 'column', children: linhas }))
 
