@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { assumirTrava, carregar, gravarSessao, hojeLocal, lerBranch, renovarTrava, salvar } from '../hooks/armazenamento'
+import { assumirTrava, carregar, gravarSessao, hojeLocal, lerBranch, liberarTrava, renovarTrava, salvar } from '../hooks/armazenamento'
 import { CADERNO_VAZIO } from '../hooks/formato'
 import { definirObjetivo } from '../hooks/operacoes'
 import { ioFalso, ler } from './apoio'
@@ -94,4 +94,13 @@ test('trava velha de outra sessão: a sessão assume e renova', async () => {
   expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: agora })
   await renovarTrava(io, agora + MIN)
   expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: agora + MIN })
+})
+
+test('liberarTrava solta só a trava desta sessão', async () => {
+  const minha = ioFalso({ store: { 'trava:/work': { sessao: 'eu', em: 1 } } })
+  await liberarTrava(minha.io)
+  expect(await assumirTrava(ioFalso({ store: { 'trava:/work': minha.kv.get('trava:/work') } }).io, 2)).toEqual({ somenteLeitura: false })
+  const alheia = ioFalso({ store: { 'trava:/work': { sessao: 'outra', em: 1 } } })
+  await liberarTrava(alheia.io)
+  expect(alheia.kv.get('trava:/work')).toEqual({ sessao: 'outra', em: 1 })
 })

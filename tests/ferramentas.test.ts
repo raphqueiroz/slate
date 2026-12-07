@@ -19,6 +19,7 @@ async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Recor
   on('command.register', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', () => ({ cwd: '/work' }))
+  on('session.end', () => ({ sessionId: 'eu' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   return { d, kv, registradas }
 }
@@ -91,4 +92,24 @@ test('sessão só leitura recusa alterações e não grava', async ($, on) => {
     'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
   )
   expect(ler(d, 'CADERNO.md')).toBe(undefined)
+})
+
+test('ao fim da sessão a trava é solta e outra sessão pode escrever', async ($, on) => {
+  const { kv } = await iniciar($, on)
+  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
+  await $.session.end({ reason: 'clear' })
+  expect(await chamar($, 'backlog_adicionar', { texto: 'x' })).toBe('Guardado no backlog: "x".')
+  const livre = kv.get('trava:/work') as { sessao: string } | null
+  expect(livre === null || livre?.sessao === 'eu').toBe(true)
+})
+
+test('sessão só leitura passa a escrever quando a dona solta a trava', async ($, on) => {
+  const { d, kv } = await iniciar($, on, { kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } } })
+  expect(await chamar($, 'backlog_adicionar', { texto: 'x' })).toBe(
+    'Erro: O caderno está aberto em outra sessão; aqui ele é só leitura.',
+  )
+  kv.set('trava:/work', null)
+  expect(await chamar($, 'backlog_adicionar', { texto: 'y' })).toBe('Guardado no backlog: "y".')
+  expect(ler(d, 'CADERNO.md')).toContain('- y')
+  expect(kv.get('trava:/work')).toEqual({ sessao: 'eu', em: HOJE_MS })
 })

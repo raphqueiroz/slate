@@ -99,3 +99,10 @@ export async function renovarTrava(io: Io, agoraMs: number): Promise<void> {
   const trava = (await io.storeGet(chave)) as Trava | undefined
   if (trava?.sessao === eu) await io.storeSet(chave, { sessao: eu, em: agoraMs })
 }
+
+/** Solta a trava ao fim da sessão, só se esta sessão for a dona. */
+export async function liberarTrava(io: Io): Promise<void> {
+  const chave = await chaveTrava(io)
+  const trava = (await io.storeGet(chave)) as Trava | undefined
+  if (trava?.sessao === (await io.sessaoId())) await io.storeSet(chave, null)
+}

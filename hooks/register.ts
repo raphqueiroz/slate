@@ -1,4 +1,4 @@
-import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, renovarTrava } from './armazenamento'
+import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, liberarTrava, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
 import { ErroCaderno, adicionarBacklog, adicionarTarefas, definirObjetivo, marcarTarefa, usarBacklogComoObjetivo } from './operacoes'
@@ -47,7 +47,13 @@ function criarIo($): Io {
   }
 }
 
+/** Uma sessão só leitura tenta virar dona de novo: a outra pode ter terminado. */
+async function revisarTrava($): Promise<void> {
+  if (somenteLeitura) somenteLeitura = (await assumirTrava(criarIo($), await $.clock.now())).somenteLeitura
+}
+
 async function criarCtx($): Promise<CtxFerramenta> {
+  await revisarTrava($)
   return {
     somenteLeitura,
     versionar,
@@ -86,6 +92,7 @@ export function register(on, options) {
   on('ui.render', { component: 'Pane' }, async ($, e, next) => {
     if (e.requestId !== PAINEL) return next(e)
     const io = criarIo($)
+    await revisarTrava($)
     const caderno = await carregar(io)
 
     /** Roda uma ação do painel: muda o caderno e redesenha; um erro do caderno vira aviso. */
@@ -158,8 +165,18 @@ export function register(on, options) {
     return {}
   })
 
+  on('session.end', async ($, e, next) => {
+    try {
+      await liberarTrava(criarIo($))
+    } catch {
+      // o fim da sessão não pode falhar por causa do caderno
+    }
+    return next(e)
+  })
+
   on('prompt.submit', async ($, e, next) => {
     const io = criarIo($)
+    await revisarTrava($)
     await renovarTrava(io, await $.clock.now())
     const texto = montarContexto(await carregar(io), { somenteLeitura })
     return next({ ...e, context: [...(e.context ?? []), texto] })
