@@ -116,7 +116,8 @@ const TEXTOS = {
     voltar: 'Back',
     novaTarefaAtalho: 'New task',
     novaIdeiaAtalho: 'New idea',
-    tarefa: (n: number, estado: string) => `Task ${n} · ${estado}`,
+    tipoTarefa: (n: number) => `Task ${n}`,
+    tituloDetalhes: 'Details',
     estados: { pendente: 'pending', andamento: 'in progress', feita: 'done', bloqueada: 'blocked' } as Record<Estado, string>,
     ideia: 'Idea',
     semDetalhe: 'No details yet',
@@ -154,7 +155,8 @@ const TEXTOS = {
     voltar: 'Voltar',
     novaTarefaAtalho: 'Nova tarefa',
     novaIdeiaAtalho: 'Nova ideia',
-    tarefa: (n: number, estado: string) => `Tarefa ${n} · ${estado}`,
+    tipoTarefa: (n: number) => `Tarefa ${n}`,
+    tituloDetalhes: 'Detalhes',
     estados: { pendente: 'pendente', andamento: 'em andamento', feita: 'feita', bloqueada: 'bloqueada' } as Record<Estado, string>,
     ideia: 'Ideia',
     semDetalhe: 'Sem detalhes ainda',
@@ -390,19 +392,28 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   function telaDoItem(item: ItemAberto) {
     const numero = item.indice + 1
     const ehTarefa = item.tipo === 'tarefa'
-    const meta = ehTarefa && item.estado ? tx.tarefa(numero, tx.estados[item.estado]) : tx.ideia
     const filhosTela: unknown[] = [linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, ...tecla('b'), onPress: acoes.voltar }))]
     if (somenteLeitura) filhosTela.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
+    // O cabeçalho do item: o tipo em laranja, o nome e, numa tarefa, o sinal com o status
+    const cabeca: unknown[] = [t(ehTarefa ? tx.tipoTarefa(numero) : tx.ideia, { color: DESTAQUE }), t(item.texto, { wrap: 'wrap' })]
+    if (ehTarefa && item.estado) {
+      const sinal = SINAL[item.estado]
+      const piscando = item.estado === 'andamento' && !v.marcadorAceso
+      cabeca.push(linha({ columnGap: 1 }, t(sinal.texto, { color: piscando ? SECUNDARIO : sinal.cor }), cinza(tx.estados[item.estado])))
+    }
     filhosTela.push(
-      regua(),
-      Box({ flexDirection: 'column', marginTop: 1, children: [t(item.texto, { wrap: 'wrap' }), cinza(meta)] }),
-      Box({ marginTop: 1, children: [item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe)] }),
+      Box({ flexDirection: 'column', marginTop: 2, children: cabeca }),
+      // Details, no mesmo formato dos títulos das seções
+      Box({ marginTop: 2, children: [titulo(tx.tituloDetalhes, 0)] }),
+      item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe),
     )
-    if (!editavel) return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })
+    const tela = (filhos: unknown[]) => Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
+    if (!editavel) return tela(filhosTela)
 
     const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
-    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? '', LINHAS_DETALHE), regua())
+    // As ações vão para o pé da tela, à direita, como os atalhos da lista
+    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? '', LINHAS_DETALHE), Box({ flexGrow: 1 }), regua())
 
     const botoes: unknown[] = []
     if (ehTarefa) {
@@ -429,8 +440,8 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     } else {
       botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, ...tecla('d'), onPress: acoes.pedirApagar }))
     }
-    filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes))
-    return Box({ flexDirection: 'column', paddingX: MARGEM, children: filhosTela })
+    filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', justifyContent: 'flex-end', marginTop: 1 }, ...botoes))
+    return tela(filhosTela)
   }
 
   function abaHistorico(): unknown[] {
