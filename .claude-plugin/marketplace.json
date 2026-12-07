@@ -1,5 +1,5 @@
 {
-  "name": "caderno",
+  "name": "slate",
   "owner": { "name": "Raph" },
-  "plugins": [{ "name": "caderno", "source": "./" }]
+  "plugins": [{ "name": "slate", "source": "./" }]
 }

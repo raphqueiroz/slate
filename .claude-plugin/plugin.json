@@ -1,31 +1,31 @@
 {
-  "name": "caderno",
+  "name": "slate",
   "version": "0.1.0",
-  "description": "Caderno do projeto num painel lateral: objetivo da sessão, tarefas, backlog e histórico",
+  "description": "A small notebook beside Claude in the terminal: the session goal, tasks, backlog, notes and history in a side panel",
   "author": {
     "name": "Raph"
   },
   "userConfig": {
-    "versionar": {
+    "version": {
       "type": "boolean",
-      "title": "Versionar o caderno",
-      "description": "Versionar o caderno no git",
+      "title": "Version the slate in git",
+      "description": "Keep SLATE.md and slate/ in git instead of ignoring them",
       "default": false
     },
-    "idioma": {
+    "language": {
       "type": "string",
-      "title": "Idioma",
-      "description": "Idioma do painel e do que o Claude escreve no caderno",
+      "title": "Language",
+      "description": "Language of the panel and of what Claude writes on the slate",
       "options": [
         "English",
         "Português"
       ],
       "default": "English"
     },
-    "sons": {
+    "sounds": {
       "type": "boolean",
-      "title": "Sons",
-      "description": "Um tique a cada tarefa feita e um acorde quando todas terminam ou a sessão fecha",
+      "title": "Sounds",
+      "description": "A tick for each finished task, and a chord when all are done or the session ends",
       "default": true
     }
   }

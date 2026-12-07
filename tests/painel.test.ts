@@ -5,13 +5,13 @@ const HOJE_MS = new Date(2026, 11, 7, 10, 0).getTime()
 const MIN = 60 * 1000
 
 const PANE = {
-  plugin: 'caderno',
+  plugin: 'slate',
   component: 'Pane',
-  requestId: 'caderno',
+  requestId: 'slate',
   surface: 'terminal',
   viewport: { columns: 150, rows: 40 },
   props: {
-    title: 'Caderno',
+    title: 'Slate',
     isFocused: true,
     bodyColumns: 60,
     placement: 'dock',
@@ -21,7 +21,7 @@ const PANE = {
 } as const
 
 const SO_LEITURA = 'Open in another session — read only'
-const PT = { options: { idioma: 'Português' } }
+const PT = { options: { language: 'Português' } }
 
 async function abrir(
   $,
@@ -258,8 +258,8 @@ test('objetivo aberto de antes: fechar grava a sessão e limpa o objetivo', asyn
 test('a pergunta da sessão anterior some quando o objetivo muda por outro caminho', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nantigo\n' } })
   expect(await ui.find({ key: 'continuar' })).toBeDefined()
-  await $.tool.call({ tool: 'mcp__caderno__end', summary: 'r' })
-  await $.tool.call({ tool: 'mcp__caderno__goal', text: 'novo' })
+  await $.tool.call({ tool: 'mcp__slate__end', summary: 'r' })
+  await $.tool.call({ tool: 'mcp__slate__goal', text: 'novo' })
   await ui.unmount()
   const ui2 = await $.ui.mount(PANE)
   expect(await ui2.find({ type: 'Text', text: exato('novo') })).toBeDefined()
@@ -1248,18 +1248,18 @@ test('som: um tique a cada tarefa feita e um acorde quando todas terminam', asyn
   expect(sons).toEqual(['sons/tique.wav'])
   await ui.press({ key: 't-1' })
   expect(sons).toEqual(['sons/tique.wav'])
-  await $.tool.call({ tool: 'mcp__caderno__task_mark', number: 1, state: 'done' })
-  await $.tool.call({ tool: 'mcp__caderno__task_mark', number: 2, state: 'done' })
+  await $.tool.call({ tool: 'mcp__slate__task_mark', number: 1, state: 'done' })
+  await $.tool.call({ tool: 'mcp__slate__task_mark', number: 2, state: 'done' })
   expect(sons).toEqual(['sons/tique.wav', 'sons/tique.wav', 'sons/acorde.wav'])
 })
 
 test('som: um acorde quando a sessão fecha', async ($, on) => {
   const { sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
-  await $.tool.call({ tool: 'mcp__caderno__end', summary: 'r' })
+  await $.tool.call({ tool: 'mcp__slate__end', summary: 'r' })
   expect(sons).toEqual(['sons/acorde.wav'])
 })
 
-test('som desligado pela opção Sons', { options: { sons: false } }, async ($, on) => {
+test('som desligado pela opção Sons', { options: { sounds: false } }, async ($, on) => {
   const { ui, sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 't-1' })

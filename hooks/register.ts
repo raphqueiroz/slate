@@ -25,12 +25,12 @@ import { type Aba, type Aberto, desenharPainel, tamanhoBarra, tracosCheios } fro
 import type { Caderno, DadosSessao, Idioma } from './tipos'
 
 // O nome do plugin: as ferramentas que o Claude vê se chamam mcp__<plugin>__<ferramenta>
-const PLUGIN = 'caderno'
+const PLUGIN = 'slate'
 const PREFIXO_FERRAMENTA = `mcp__${PLUGIN}__`
-const PAINEL = 'caderno'
+const PAINEL = 'slate'
 // A largura que o painel pede ao abrir (a que a pessoa arrastar vale mais) e o
 // fundo transparente: o mesmo do terminal, sem uma faixa de outra cor.
-const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40, backgroundColor: 'transparent' }
+const ABRIR = { id: PAINEL, title: 'Slate', columns: 40, backgroundColor: 'transparent' }
 // Os campos de digitar: com um deles em foco, as letras não viram atalhos.
 const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe', 'notas', 'titulo'])
 const SOM_TIQUE = 'sons/tique.wav'
@@ -282,9 +282,9 @@ function sairDoEditor($) {
 }
 
 export function register(on, options) {
-  versionar = options?.versionar === true
-  idioma = options?.idioma === 'Português' ? 'pt' : 'en'
-  sons = options?.sons !== false
+  versionar = options?.version === true
+  idioma = options?.language === 'Português' ? 'pt' : 'en'
+  sons = options?.sounds !== false
 
   on('session.start', async ($, e, next) => {
     const io = criarIo($)

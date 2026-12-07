@@ -15,7 +15,7 @@ test('sem objetivo: pede o objetivo e lista backlog e últimas sessões', () => 
   const t = montarContexto(c, { somenteLeitura: false })
   expect(t.split('\n')[0]).toBe('[Caderno do projeto]')
   expect(t).toContain(
-    'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__caderno__objetivo.',
+    'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__slate__goal.',
   )
   expect(t).toContain('Backlog (2): • a • b')
   expect(t).toContain('Últimas sessões: • 2026-12-05 · onboarding · 5/8')
@@ -30,7 +30,7 @@ test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () =
   expect(t).toContain('Tarefas 1/2:\n1. [x] a\n2. [ ] b')
   expect(t).toContain('Backlog: 1 itens guardados (não executar sem o Raph pedir).')
   expect(t).toContain(
-    'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.',
+    'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add. O Raph encerra a sessão com /end.',
   )
 })
 
@@ -112,7 +112,7 @@ test('por padrão, cada mensagem pede o caderno em inglês', async ($, on) => {
   expect(await mensagem($, on)).toContain(EM_INGLES)
 })
 
-test('com a opção Português, a mensagem não pede inglês', { options: { idioma: 'Português' } }, async ($, on) => {
+test('com a opção Português, a mensagem não pede inglês', { options: { language: 'Português' } }, async ($, on) => {
   expect(await mensagem($, on)).not.toContain('English')
 })
 

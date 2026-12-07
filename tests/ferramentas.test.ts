@@ -27,7 +27,7 @@ async function iniciar($, on, o: { arquivos?: Record<string, string>; kv?: Recor
 }
 
 const chamar = async ($, nome: string, args: Record<string, unknown> = {}) =>
-  (await $.tool.call({ tool: 'mcp__caderno__' + nome, ...args })).result as string
+  (await $.tool.call({ tool: 'mcp__slate__' + nome, ...args })).result as string
 
 test('session.start registra as seis ferramentas', async ($, on) => {
   const { registradas } = await iniciar($, on)

@@ -113,7 +113,7 @@ test('/slate abre o painel com foco', async ($, on) => {
   const { abertos } = await iniciar($, on)
   abertos.length = 0
   expect(await rodar($, 'slate')).toEqual({})
-  expect(abertos).toEqual([{ id: 'caderno', title: 'Caderno', columns: 40, backgroundColor: 'transparent', focus: true }])
+  expect(abertos).toEqual([{ id: 'slate', title: 'Slate', columns: 40, backgroundColor: 'transparent', focus: true }])
 })
 
 test('/end pede ao Claude o resumo, em inglês', async ($, on) => {
@@ -128,10 +128,10 @@ test('/end pede ao Claude o resumo, em inglês', async ($, on) => {
 
 test('ao começar a sessão, o painel pede 40 colunas e fundo transparente', async ($, on) => {
   const { abertos } = await iniciar($, on)
-  expect(abertos[0]).toMatchObject({ id: 'caderno', columns: 40, backgroundColor: 'transparent' })
+  expect(abertos[0]).toMatchObject({ id: 'slate', columns: 40, backgroundColor: 'transparent' })
 })
 
-test('em português, os comandos mantêm os nomes em inglês e respondem em português', { options: { idioma: 'Português' } }, async ($, on) => {
+test('em português, os comandos mantêm os nomes em inglês e respondem em português', { options: { language: 'Português' } }, async ($, on) => {
   const { comandos, toasts } = await iniciar($, on)
   expect(comandos.idea.description).toBe('Guarda uma ideia no backlog, sem interromper o Claude')
   await rodar($, 'idea', 'x')

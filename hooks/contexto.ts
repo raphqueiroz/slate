@@ -11,9 +11,9 @@ const MAX_NOTAS = 300
 
 const SO_LEITURA = 'Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.'
 const SEM_OBJETIVO =
-  'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__caderno__objetivo.'
+  'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__slate__goal.'
 const REGRAS =
-  'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.'
+  'Regras: quando um plano for aprovado, registre cada passo com mcp__slate__tasks_add; marque o andamento com mcp__slate__task_mark; ideias fora do objetivo vão para o backlog com mcp__slate__backlog_add. O Raph encerra a sessão com /end.'
 
 const FOCO =
   'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
