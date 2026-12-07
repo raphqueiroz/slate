@@ -139,7 +139,7 @@ test('sem objetivo: definir o objetivo mostra o cabeçalho com branch, data e na
   expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ label: '+', placeholder: 'New task…' })
 })
 
-test('sem caixas nem fundos: linhas ─ da largura do painel separam as seções', async ($, on) => {
+test('sem caixas nem fundos: só uma linha ─, a do rodapé; as seções se separam por espaço', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- b\n' } })
   await ui.press({ key: 'continuar' })
   const caixas = await ui.findAll({ type: 'Box' })
@@ -147,8 +147,20 @@ test('sem caixas nem fundos: linhas ─ da largura do painel separam as seções
   expect(caixas.filter((b) => b.props.backgroundColor)).toHaveLength(0)
   // 60 colunas do corpo menos 5 de margem de cada lado
   const linhas = await ui.findAll({ type: 'Text', text: exato('─'.repeat(50)) })
-  expect(linhas.length).toBeGreaterThanOrEqual(2)
-  expect(linhas.every((l) => l.props.color === 'subtle')).toBe(true)
+  expect(linhas).toHaveLength(1)
+  expect(linhas[0]?.props.color).toBe('subtle')
+  // a linha fica logo acima dos atalhos
+  const todos = await ui.findAll({})
+  const linha = todos.findIndex((el) => el.text === '─'.repeat(50))
+  const atalho = todos.findIndex((el) => el.key === 'atalho-tarefa')
+  expect(linha).toBeLessThan(atalho)
+  expect(todos.slice(linha, atalho).some((el) => el.key)).toBe(false)
+  // os títulos Tasks e Backlog ganham 3 linhas de espaço acima, no lugar da linha
+  for (const titulo of ['Tasks', 'Backlog']) {
+    const i = todos.findIndex((el) => el.type === 'Text' && el.text === titulo)
+    const caixa = todos.slice(0, i).reverse().find((el) => el.type === 'Box' && el.props.marginTop)
+    expect(caixa?.props.marginTop).toBe(3)
+  }
 })
 
 test('nenhum texto usa negrito nem o efeito apagado do terminal', async ($, on) => {
@@ -622,8 +634,7 @@ test('a seção Tasks vem depois do cabeçalho do objetivo, com o título em lar
   expect(textos[i + 1]).toBe('3')
   expect(i).toBeGreaterThan(textos.indexOf(' 1/3'))
   expect(i).toBeLessThan(textos.indexOf('b'))
-  // uma linha separa o cabeçalho do objetivo da seção Tasks, como no Backlog
-  expect(textos[i - 1]?.startsWith('─')).toBe(true)
+  expect(textos[i - 1]?.startsWith('─')).toBe(false)
 })
 
 test('sem tarefas, a seção Tasks mostra "Nothing to do yet" e não tem contagem', async ($, on) => {

@@ -65,6 +65,8 @@ const SECUNDARIO = 'inactive'
 const LINHA = 'subtle'
 // A margem de cada lado do painel, em colunas.
 export const MARGEM = 5
+// O espaço em branco acima de cada seção (Tasks, Backlog), no lugar de uma linha.
+const ESPACO_SECAO = 3
 // A altura do campo de detalhe, em linhas.
 const LINHAS_DETALHE = 4
 
@@ -215,7 +217,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   if (somenteLeitura) filhos.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
   // Um espaço que cresce empurra a linha e os atalhos para o pé do painel
-  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), Box({ flexGrow: 1 }), regua(), rodape())
+  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), ...backlog(), Box({ flexGrow: 1 }), regua(), rodape())
   else filhos.push(...abaHistorico())
 
   return Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
@@ -288,7 +290,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       )
     })
     // A seção Tasks, no mesmo formato do Backlog: linha, título laranja e a contagem
-    saida.push(regua(), Box({ marginTop: 1, children: [titulo(tx.tituloTarefas, total)] }))
+    saida.push(Box({ marginTop: ESPACO_SECAO, children: [titulo(tx.tituloTarefas, total)] }))
     if (total === 0) saida.push(cinza(tx.nadaPorFazer))
     if (linhas.length) saida.push(Box({ flexDirection: 'column', children: linhas }))
 
@@ -321,7 +323,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // O backlog vem na mesma aba, abaixo das tarefas
   function backlog(): unknown[] {
     const n = c.backlog.length
-    const saida: unknown[] = [Box({ marginTop: 1, children: [titulo('Backlog', n)] })]
+    const saida: unknown[] = [Box({ marginTop: ESPACO_SECAO, children: [titulo('Backlog', n)] })]
     if (!n) {
       saida.push(cinza(tx.semIdeias))
     } else {
