@@ -1,7 +1,7 @@
 // O desenho do painel lateral: minimalista, sem caixas nem fundos, com linhas finas
 // e as cores do tema. Só monta a árvore; quem muda o caderno são as ações.
 import { progresso } from './operacoes'
-import type { Caderno, Estado, Idioma } from './tipos'
+import type { Caderno, DadosSessao, Estado, Idioma, LinhaHistorico } from './tipos'
 
 export type Aba = 'tarefas' | 'notas' | 'historico'
 
@@ -16,6 +16,8 @@ export type VistaPainel = {
   aba: Aba
   feitasEscondidas: boolean
   aberto: Aberto | null
+  /** Uma sessão do History aberta na tela dela; `dados` é null quando o arquivo não existe. */
+  sessao: { indice: number; dados: DadosSessao | null } | null
   confirmandoApagar: boolean
   /** A largura do corpo do painel, em colunas. */
   largura: number
@@ -64,6 +66,7 @@ export type AcoesPainel = {
   apagarIdeia(indice: number): void
   apagarTarefa(numero: number): void
   promoverIdeia(indice: number): void
+  abrirSessao(indice: number): void
   renomear(): void
   renomearTarefa(numero: number, texto: string): void
   renomearIdeia(indice: number, texto: string): void
@@ -88,6 +91,8 @@ const LINHA = 'subtle'
 export const MARGEM = 5
 // O espaço em branco acima de cada seção (Tasks, Backlog), no lugar de uma linha.
 const ESPACO_SECAO = 3
+// A largura da minibarra de progresso do History, em células.
+const MINIBARRA = 10
 // A altura do campo das notas, em linhas.
 const LINHAS_NOTAS = 12
 // A altura do campo de detalhe, em linhas.
@@ -118,6 +123,10 @@ const TEXTOS = {
     notasExemplo: 'Ideas and insights not ready for the backlog…',
     editar: 'Edit',
     promover: 'Promote',
+    sessao: 'Session',
+    resumo: 'Summary',
+    decisoes: 'Decisions',
+    semArquivoSessao: 'Session file not found',
     renomear: 'Rename',
     tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
@@ -161,6 +170,10 @@ const TEXTOS = {
     notasExemplo: 'Ideias e insights que ainda não vão para o backlog…',
     editar: 'Editar',
     promover: 'Promover',
+    sessao: 'Sessão',
+    resumo: 'Resumo',
+    decisoes: 'Decisões',
+    semArquivoSessao: 'Arquivo da sessão não encontrado',
     renomear: 'Renomear',
     tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
@@ -246,6 +259,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // Um item aberto: uma tela só com ele, como uma página nova
   const item = v.aberto ? itemAberto(v.aberto) : null
   if (item) return telaDoItem(item)
+  if (v.sessao && c.historico[v.sessao.indice]) return telaDaSessao(c.historico[v.sessao.indice], v.sessao.dados)
 
   const botaoAba = (id: Aba) =>
     Button({
@@ -545,20 +559,62 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     return saida
   }
 
+  // Uma minibarra de progresso: ━ feitas em verde, ─ o resto, e o contador
+  function minibarra(feitas: number, total: number, depois = '') {
+    const cheias = tracosCheios(feitas, total, MINIBARRA)
+    return linha(
+      {},
+      t('━'.repeat(cheias), { color: FEITA }),
+      t('─'.repeat(MINIBARRA - cheias), { color: LINHA }),
+      cinza(` ${feitas}/${total}${depois}`),
+    )
+  }
+
+  // History: cada sessão em duas linhas, o objetivo (toque para abrir) e a minibarra com a data
   function abaHistorico(): unknown[] {
     if (!c.historico.length) return [Box({ marginTop: 1, children: [cinza(tx.semHistorico)] })]
-    return [
+    return c.historico.map((h, i) =>
       Box({
         flexDirection: 'column',
         marginTop: 1,
-        children: c.historico.map((h) =>
+        children: [
           linha(
-            { columnGap: 2, justifyContent: 'space-between' },
-            Box({ flexShrink: 1, children: [t(h.objetivo, { wrap: 'truncate-end' })] }),
-            Box({ flexShrink: 0, children: [cinza(`${dataCurta(h.data, idioma)} · ${h.feitas}/${h.total}`)] }),
+            { justifyContent: 'space-between', columnGap: 1 },
+            Box({
+              flexShrink: 1,
+              children: [Button({ key: 'abrir-h-' + i, plain: true, onPress: () => acoes.abrirSessao(i), children: [t(h.objetivo, { wrap: 'truncate-end' })] })],
+            }),
+            Box({ flexShrink: 0, children: [cinza('›')] }),
           ),
-        ),
+          minibarra(h.feitas, h.total, ` · ${dataCurta(h.data, idioma)}`),
+        ],
+      }),
+    )
+  }
+
+  // A tela de uma sessão fechada: só leitura, com o que o /fechar gravou no arquivo dela
+  function telaDaSessao(h: LinhaHistorico, dados: DadosSessao | null) {
+    const datas = dados?.inicio && dados.fim ? `${dataCurta(dados.inicio, idioma)} → ${dataCurta(dados.fim, idioma)}` : dataCurta(h.data, idioma)
+    const filhos: unknown[] = [
+      linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, ...tecla('b'), onPress: acoes.voltar })),
+      Box({
+        flexDirection: 'column',
+        marginTop: 2,
+        children: [t(tx.sessao, { color: DESTAQUE }), t(h.objetivo, { wrap: 'wrap' }), cinza([dados?.branch, datas].filter(Boolean).join(' · ')), minibarra(h.feitas, h.total)],
       }),
     ]
+    if (!dados) {
+      filhos.push(Box({ marginTop: 2, children: [cinza(tx.semArquivoSessao)] }))
+    } else {
+      filhos.push(
+        Box({ marginTop: 2, children: [titulo(tx.resumo, 0)] }),
+        dados.resumo ? t(dados.resumo, { wrap: 'wrap' }) : cinza('—'),
+        Box({ marginTop: 2, children: [titulo(tx.decisoes, dados.decisoes.length)] }),
+        ...(dados.decisoes.length ? dados.decisoes.map((d) => linha({ columnGap: 1 }, cinza('·'), t(d, { wrap: 'wrap' }))) : [cinza('—')]),
+        Box({ marginTop: 2, children: [titulo(tx.tituloTarefas, dados.tarefas.length)] }),
+        ...dados.tarefas.map((tf) => linha({ columnGap: 1 }, t(SINAL[tf.estado].texto, { color: SINAL[tf.estado].cor }), t(tf.texto, { wrap: 'wrap' }))),
+      )
+    }
+    return Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
   }
 }

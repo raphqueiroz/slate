@@ -1,5 +1,5 @@
 import { expect, test } from 'claude-code/testing'
-import { CADERNO_VAZIO, escreverCaderno, lerCaderno } from '../hooks/formato'
+import { CADERNO_VAZIO, escreverCaderno, lerCaderno, lerSessao } from '../hooks/formato'
 import type { Caderno } from '../hooks/tipos'
 
 const CHEIO: Caderno = {
@@ -145,4 +145,45 @@ test('texto escrito antes da primeira seção vai para as notas', () => {
   const c = lerCaderno('# Caderno\nminha nota do topo\n\n## Notas\njá estava\n\n## Backlog\n- a\n')
   expect(c.notas).toBe('já estava\n\nminha nota do topo')
   expect(c.extras).toBe('')
+})
+
+// --- Arquivo de uma sessão fechada ---
+
+const SESSAO_MD = `# checkout
+
+- Data: 2026-12-05 → 2026-12-07
+- Branch: feat/checkout
+- Tarefas: 1/2
+
+## Resumo
+Fizemos o resumo.
+Faltou o frete.
+
+## Decisões
+- cupom fica para depois
+- sem frete grátis
+
+## Tarefas
+- [x] resumo
+- [ ] frete
+  > pelo CEP
+`
+
+test('lerSessao lê datas, branch, resumo, decisões e tarefas do arquivo da sessão', () => {
+  expect(lerSessao(SESSAO_MD)).toEqual({
+    inicio: '2026-12-05',
+    fim: '2026-12-07',
+    branch: 'feat/checkout',
+    resumo: 'Fizemos o resumo.\nFaltou o frete.',
+    decisoes: ['cupom fica para depois', 'sem frete grátis'],
+    tarefas: [
+      { texto: 'resumo', estado: 'feita' },
+      { texto: 'frete', estado: 'pendente', detalhe: 'pelo CEP' },
+    ],
+  })
+})
+
+test('lerSessao: sem resumo, sem decisões, sem branch e sem tarefas', () => {
+  const md = '# x\n\n- Data: ? → 2026-12-07\n- Branch: —\n- Tarefas: 0/0\n\n## Resumo\n_sem resumo_\n\n## Decisões\n_nenhuma_\n\n## Tarefas\n_(nenhum)_\n'
+  expect(lerSessao(md)).toEqual({ fim: '2026-12-07', resumo: '', decisoes: [], tarefas: [] })
 })

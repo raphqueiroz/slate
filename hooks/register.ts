@@ -1,5 +1,6 @@
 import { type InfoGit, type Io, assumirTrava, carregar, hojeLocal, lerBranch, lerInfoGit, liberarTrava, renovarTrava } from './armazenamento'
 import { montarContexto } from './contexto'
+import { lerSessao } from './formato'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
 import {
   ErroCaderno,
@@ -19,7 +20,7 @@ import {
   usarBacklogComoObjetivo,
 } from './operacoes'
 import { type Aba, type Aberto, desenharPainel, tamanhoBarra, tracosCheios } from './painel'
-import type { Caderno, Idioma } from './tipos'
+import type { Caderno, DadosSessao, Idioma } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
 const PAINEL = 'caderno'
@@ -73,6 +74,8 @@ let filaNotas: Promise<unknown> = Promise.resolve()
 let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
 let aberto: Aberto | null = null
+// A sessão do History aberta na tela dela, com o que foi lido do arquivo (null: não há arquivo)
+let sessao: { indice: number; dados: DadosSessao | null } | null = null
 let confirmandoApagar = false
 // O último caderno visto por esta sessão: comparar com ele diz o que acabou de mudar.
 let ultimo: Caderno | null = null
@@ -299,6 +302,7 @@ export function register(on, options) {
       aba,
       feitasEscondidas,
       aberto,
+      sessao,
       confirmandoApagar,
       largura,
       altura: e.props?.scroll?.bodyRows ?? 0,
@@ -381,8 +385,21 @@ export function register(on, options) {
         renomeando = false
         $.ui.invalidate('ui.render')
       },
+      abrirSessao: async (i) => {
+        const h = caderno.historico[i]
+        if (!h) return
+        let dados: DadosSessao | null = null
+        try {
+          if (h.arquivo && (await io.existe(h.arquivo))) dados = lerSessao(await io.ler(h.arquivo))
+        } catch {
+          dados = null
+        }
+        sessao = { indice: i, dados }
+        $.ui.invalidate('ui.render')
+      },
       voltar: () => {
         aberto = null
+        sessao = null
         confirmandoApagar = false
         editandoDetalhe = false
         renomeando = false
@@ -402,6 +419,7 @@ export function register(on, options) {
       trocarAba: (nova) => {
         aba = nova
         aberto = null
+        sessao = null
         editandoNotas = false
         $.ui.invalidate('ui.render')
       },

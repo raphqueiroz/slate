@@ -327,7 +327,7 @@ test('histórico: cada sessão com objetivo, data e progresso, todas elas', asyn
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Histórico\n' + linhas.map((l) => '- ' + l).join('\n') + '\n' } })
   await ui.press({ key: 'aba-historico' })
   expect(await ui.find({ type: 'Text', text: exato('onboarding') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Dec 5 · 5/8') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato(' 5/8 · Dec 5') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('d') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('No closed sessions yet') })).toBe(undefined)
 })
@@ -390,7 +390,7 @@ test('em português: cartão, feitas, pergunta e histórico', PT, async ($, on) 
   await ui.press({ key: 'feitas' })
   expect((await ui.find({ key: 'feitas' }))?.text).toBe('Esconder feitas')
   await ui.press({ key: 'aba-historico' })
-  expect(await ui.find({ type: 'Text', text: exato('05/12 · 1/2') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato(' 1/2 · 05/12') })).toBeDefined()
 })
 
 test('em português: só leitura e sem objetivo', PT, async ($, on) => {
@@ -1031,6 +1031,59 @@ test('em português, Rename é Renomear', PT, async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
   await ui.press({ key: 'abrir-b-0' })
   expect((await ui.find({ key: 'renomear' }))?.props.label).toBe('Renomear')
+})
+
+// --- History: mais informação ---
+
+const COM_HISTORICO = {
+  'CADERNO.md': '## Histórico\n- 2026-12-07 · checkout · 1/2 · caderno/sessoes/2026-12-07-checkout.md\n- 2026-12-01 · antiga · 3/3\n',
+  'caderno/sessoes/2026-12-07-checkout.md':
+    '# checkout\n\n- Data: 2026-12-05 → 2026-12-07\n- Branch: feat/checkout\n- Tarefas: 1/2\n\n## Resumo\nFizemos o resumo.\n\n## Decisões\n- cupom fica para depois\n\n## Tarefas\n- [x] resumo\n- [ ] frete\n',
+}
+
+test('cada linha do History mostra o objetivo, uma minibarra de progresso e a data', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: COM_HISTORICO })
+  await ui.press({ key: 'aba-historico' })
+  expect((await ui.find({ key: 'abrir-h-0' }))?.text).toBe('checkout')
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(5)) })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato(' 1/2 · Dec 7') })).toBeDefined()
+})
+
+test('tocar numa sessão abre a tela dela: branch, datas, resumo, decisões e tarefas; Back volta ao History', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: COM_HISTORICO })
+  await ui.press({ key: 'aba-historico' })
+  await ui.press({ key: 'abrir-h-0' })
+  expect(await ui.find({ key: 'aba-historico' })).toBe(undefined)
+  expect((await ui.find({ key: 'voltar' }))?.props.label).toBe('Back')
+  expect((await ui.find({ type: 'Text', text: exato('Session') }))?.props.color).toBe('claude')
+  expect(await ui.find({ type: 'Text', text: exato('checkout') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('feat/checkout · Dec 5 → Dec 7') })).toBeDefined()
+  for (const titulo of ['Summary', 'Decisions', 'Tasks']) {
+    expect((await ui.find({ type: 'Text', text: exato(titulo) }))?.props.color).toBe('claude')
+  }
+  expect(await ui.find({ type: 'Text', text: exato('Fizemos o resumo.') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('cupom fica para depois') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('frete') })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: exato('●') }))?.props.color).toBe('success')
+  // só leitura: nada que altere
+  expect(await ui.find({ key: 't-1' })).toBe(undefined)
+  await ui.press({ key: 'voltar' })
+  expect(await abaAtiva(ui)).toBe('History')
+})
+
+test('sessão sem arquivo: a tela diz que o arquivo não foi encontrado', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: COM_HISTORICO })
+  await ui.press({ key: 'aba-historico' })
+  await ui.press({ key: 'abrir-h-1' })
+  expect(await ui.find({ type: 'Text', text: exato('antiga') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Session file not found') })).toBeDefined()
+})
+
+test('em português: Sessão, Resumo e Decisões', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: COM_HISTORICO })
+  await ui.press({ key: 'aba-historico' })
+  await ui.press({ key: 'abrir-h-0' })
+  for (const titulo of ['Sessão', 'Resumo', 'Decisões', 'Tarefas']) expect(await ui.find({ type: 'Text', text: exato(titulo) })).toBeDefined()
 })
 
 // --- Cores do tema ---

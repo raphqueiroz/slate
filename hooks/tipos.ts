@@ -23,3 +23,13 @@ export type Caderno = {
 
 /** O idioma do painel e do que o Claude escreve no caderno. */
 export type Idioma = 'en' | 'pt'
+
+/** O que o arquivo de uma sessão fechada guarda, lido de volta para a tela da sessão. */
+export type DadosSessao = {
+  inicio?: string
+  fim?: string
+  branch?: string
+  resumo: string
+  decisoes: string[]
+  tarefas: Tarefa[]
+}

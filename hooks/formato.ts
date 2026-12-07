@@ -1,4 +1,4 @@
-import type { Caderno, Estado, Ideia, LinhaHistorico, Objetivo, Tarefa } from './tipos'
+import type { Caderno, DadosSessao, Estado, Ideia, LinhaHistorico, Objetivo, Tarefa } from './tipos'
 
 export const CADERNO_VAZIO: Caderno = Object.freeze({
   objetivo: null,
@@ -189,4 +189,37 @@ export function escreverCaderno(c: Caderno): string {
   ]
   if (c.extras.trim() !== '') blocos.push(c.extras.trim())
   return blocos.join('\n\n') + '\n'
+}
+
+/** Lê o arquivo que o /fechar grava (caderno/sessoes/…md) para mostrar a sessão no History. */
+export function lerSessao(md: string): DadosSessao {
+  const linhas = md.replace(/\r\n?/g, '\n').split('\n')
+  const secoes: Record<string, string[]> = {}
+  let atual = ''
+  const cabeca: string[] = []
+  for (const l of linhas) {
+    const m = /^##\s+(.+?)\s*$/.exec(l)
+    if (m) {
+      atual = chave(m[1])
+      secoes[atual] = []
+    } else if (atual) secoes[atual].push(l)
+    else cabeca.push(l)
+  }
+  const dados: DadosSessao = { resumo: '', decisoes: [], tarefas: [] }
+  for (const l of cabeca) {
+    const data = /^- Data:\s*(\S+)\s*→\s*(\S+)/.exec(l)
+    if (data) {
+      if (data[1] !== '?') dados.inicio = data[1]
+      dados.fim = data[2]
+    }
+    const branch = /^- Branch:\s*(.+?)\s*$/.exec(l)
+    if (branch && branch[1] !== '—') dados.branch = branch[1]
+  }
+  const resumo = semFimEmBranco(secoes[chave('Resumo')] ?? []).join('\n')
+  if (resumo !== '_sem resumo_') dados.resumo = resumo
+  dados.decisoes = (secoes[chave('Decisões')] ?? []).filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim())
+  // As tarefas têm o mesmo formato das do caderno: o mesmo leitor serve
+  dados.tarefas = lerCaderno(['## Tarefas', ...(secoes[chave('Tarefas')] ?? [])].join('\n')).tarefas
+  // Campos ausentes ficam de fora, para a comparação ficar limpa
+  return Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== undefined)) as DadosSessao
 }
