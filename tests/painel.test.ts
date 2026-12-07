@@ -560,17 +560,22 @@ test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.m
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('pelo CEP\nantes do pagamento')
 })
 
-test('o objetivo vem depois de "Goal:" na cor da aba ativa', async ($, on) => {
+test('o objetivo vem depois de "Goal:" em verde', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\ncheckout\n' } })
   const rotulo = await ui.find({ type: 'Text', text: exato('Goal:') })
-  expect(rotulo?.props.color).toBe('claude')
+  expect(rotulo?.props.color).toBe('success')
   const textos = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
   expect(textos[textos.indexOf('Goal:') + 1]).toBe('checkout')
 })
 
 test('em português, o rótulo do objetivo é "Objetivo:"', PT, async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\ncheckout\n' } })
-  expect((await ui.find({ type: 'Text', text: exato('Objetivo:') }))?.props.color).toBe('claude')
+  expect((await ui.find({ type: 'Text', text: exato('Objetivo:') }))?.props.color).toBe('success')
+})
+
+test('o título Backlog fica na cor da aba ativa', async ($, on) => {
+  const { ui } = await abrir($, on)
+  expect((await ui.find({ type: 'Text', text: exato('Backlog') }))?.props.color).toBe('claude')
 })
 
 test('não há linha logo abaixo das abas, nem em Tasks nem em History', async ($, on) => {

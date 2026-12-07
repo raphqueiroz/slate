@@ -234,7 +234,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     const o = c.objetivo
     const detalhe = [o.branch, o.inicio ? tx.desde(dataCurta(o.inicio, idioma)) : ''].filter(Boolean).join(' · ')
     const cabeca: unknown[] = [
-      linha({ columnGap: 1 }, t(tx.rotuloObjetivo, { color: DESTAQUE }), Box({ flexShrink: 1, children: [t(o.texto, { wrap: 'wrap' })] })),
+      linha({ columnGap: 1 }, t(tx.rotuloObjetivo, { color: FEITA }), Box({ flexShrink: 1, children: [t(o.texto, { wrap: 'wrap' })] })),
     ]
     if (detalhe) cabeca.push(cinza(detalhe))
     if (total === 0) cabeca.push(cinza(tx.nadaPorFazer))
@@ -295,7 +295,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   // O backlog vem na mesma aba, abaixo das tarefas
   function backlog(): unknown[] {
     const n = c.backlog.length
-    const saida: unknown[] = [Box({ marginTop: 1, children: [linha({ columnGap: 2 }, t('Backlog'), ...(n ? [cinza(String(n))] : []))] })]
+    const saida: unknown[] = [Box({ marginTop: 1, children: [linha({ columnGap: 2 }, t('Backlog', { color: DESTAQUE }), ...(n ? [cinza(String(n))] : []))] })]
     if (!n) {
       saida.push(cinza(tx.semIdeias))
     } else {
