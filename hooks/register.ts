@@ -2,7 +2,7 @@ import { type Io, assumirTrava, carregar, hojeLocal, lerBranch, liberarTrava, re
 import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, alterar, fecharEGravar, tratarFerramenta } from './ferramentas'
 import { ErroCaderno, adicionarBacklog, adicionarTarefas, definirObjetivo, marcarTarefa, usarBacklogComoObjetivo } from './operacoes'
-import { desenharPainel } from './painel'
+import { type Aba, desenharPainel } from './painel'
 import type { Caderno } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
@@ -27,6 +27,10 @@ let versionar = false
 // O objetivo que ficou aberto de uma sessão anterior: o painel pergunta o que fazer
 // com ele, enquanto ele continuar sendo o objetivo do caderno.
 let objetivoAnterior: string | null = null
+// O que o painel mostra: só a vista, nada disso vai para o CADERNO.md.
+let aba: Aba = 'sessao'
+let feitasEscondidas = false
+let recolhido = false
 
 function chaveObjetivo(c: Caderno): string | null {
   return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
@@ -84,6 +88,9 @@ export function register(on, options) {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
     objetivoAnterior = chaveObjetivo(await carregar(io))
+    aba = 'sessao'
+    feitasEscondidas = false
+    recolhido = false
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
     for (const comando of COMANDOS) {
@@ -122,13 +129,31 @@ export function register(on, options) {
       caderno,
       somenteLeitura,
       perguntarContinuar: objetivoAnterior !== null && objetivoAnterior === chaveObjetivo(caderno),
+      aba,
+      feitasEscondidas,
+      recolhido,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
       adicionarIdeia: comTexto((c, t) => adicionarBacklog(c, t)),
-      usarBacklog: (i) => agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch)),
+      usarBacklog: async (i) => {
+        aba = 'sessao'
+        await agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch))
+      },
       alternarTarefa: (n) =>
         agir((c) => marcarTarefa(c, n, c.tarefas[n - 1]?.estado === 'feita' ? 'pendente' : 'feita')),
+      trocarAba: (nova) => {
+        aba = nova
+        $.ui.invalidate('ui.render')
+      },
+      alternarFeitas: () => {
+        feitasEscondidas = !feitasEscondidas
+        $.ui.invalidate('ui.render')
+      },
+      alternarRecolhido: () => {
+        recolhido = !recolhido
+        $.ui.invalidate('ui.render')
+      },
       continuar: () => {
         objetivoAnterior = null
         $.ui.invalidate('ui.render')
