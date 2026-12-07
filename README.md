@@ -1,103 +1,109 @@
 # Slate
 
-Um caderninho ao lado do Claude no terminal, num painel lateral. Ele guarda o objetivo da sessão, as tarefas, o backlog e o histórico das sessões anteriores, num arquivo markdown dentro do próprio projeto.
+A small notebook beside Claude in the terminal. Slate keeps the session goal, its tasks, a backlog of ideas, free-form notes and the history of past sessions in a side panel, backed by a markdown file inside your project.
 
-## Instalar
+It is made for designers, PMs and anyone who works with Claude Code in the terminal and wants each session to have one goal, a visible plan, and a place to park ideas without losing focus.
 
-No Claude Code:
+## Install
+
+In Claude Code:
 
 ```
-/plugin marketplace add ~/claude/caderno
+/plugin marketplace add <github-user>/slate
 /plugin install slate@slate
 ```
 
-Depois rode `/reload-plugins`, ou abra uma sessão nova.
+Then run `/reload-plugins`, or open a new session.
 
-O painel precisa da tela cheia do Claude Code. Ele abre sozinho ao lado da conversa quando o terminal tem pelo menos 144 colunas. Com menos, `/slate` abre o painel em qualquer largura.
+The panel needs Claude Code's fullscreen mode. It opens by itself beside the conversation when the terminal is at least 144 columns wide. With fewer columns, `/slate` opens it at any width.
 
-## Como usar
+## How to use it
 
-1. **Abra a sessão.** O Claude pergunta o objetivo. Escreva no campo de objetivo do painel, use `/goal <texto>`, ou escolha um item do backlog com "use as goal".
-2. **Aprove um plano.** O Claude registra cada passo como tarefa e marca o andamento.
-3. **Anote sem interromper.** Use `/idea <ideia>` para o backlog, `/task <texto>` para uma tarefa nova e `/note <texto>` para uma linha nas notas. Os três funcionam enquanto o Claude trabalha. Os campos "New task…" e "New idea…" do painel fazem o mesmo.
-4. **Veja os detalhes de um item.** A lista mostra só o nome. Toque numa tarefa ou ideia para abrir uma tela só com ela: ali você lê e edita o detalhe, marca a tarefa como feita, usa a ideia como objetivo ou apaga a ideia (com confirmação). "Back" (tecla `b`) volta para a lista.
-5. **Encerre a sessão** com `/end`. O Claude escreve um resumo e as decisões, e as tarefas não concluídas voltam ao backlog, com o detalhe junto.
+1. **Start a session.** Claude asks for the goal. Type it in the panel's goal field, use `/goal <text>`, or pick a backlog idea with "use as goal".
+2. **Approve a plan.** Claude adds each step as a task and marks its progress. A step that was already a backlog idea is promoted instead of duplicated.
+3. **Jot things down without interrupting.** Use `/idea <text>` for the backlog, `/task <text>` for a new task and `/note <text>` for a line in your notes. All three work while Claude is busy. The panel's "New task…" and "New idea…" fields do the same.
+4. **Open an item.** The list shows only names. Tap a task or an idea to open a screen with just that item: read and edit its details, rename it, mark the task done, promote the idea to a task, or delete it (with a confirmation). "Back" (key `b`) returns to the list.
+5. **End the session** with `/end`. Claude writes a short summary and the decisions, and unfinished tasks go back to the backlog with their details.
 
-Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
+In the next session, Claude already gets the backlog and the recent sessions.
 
-## O painel
+## The panel
 
-O painel tem três abas: **Planning** (objetivo, tarefas e backlog), **Notes** e **History**. Ele usa o fundo do próprio terminal, sem caixas e com 5 colunas de margem de cada lado: espaços em branco separam o cabeçalho, as tarefas e o backlog, e uma linha fina fica acima dos atalhos, no pé do painel. As cores vêm do tema do Claude Code. O sinal de cada tarefa mostra o status: `○` pendente, `◐` em andamento (laranja), `●` feita e `⊘` bloqueada. Enquanto o Claude trabalha, o `◐` pisca devagar.
+The panel has three tabs: **Planning** (goal, tasks and backlog), **Notes** and **History**. It uses the terminal's own background, with no boxes and 5 columns of margin on each side: blank lines separate the header, the tasks and the backlog, and a thin rule sits above the shortcuts at the bottom. Colors come from the Claude Code theme. Each task's sign shows its state: `○` pending, `◐` in progress (orange), `●` done and `⊘` blocked. While Claude works, the `◐` blinks slowly.
 
-O cabeçalho mostra o objetivo, a branch, a data de início e há quanto tempo esta sessão começou. Numa segunda linha, só quando há algo, aparecem os arquivos com alterações não commitadas, os commits feitos desde o início do objetivo e as tarefas bloqueadas, em vermelho. O git é lido no máximo a cada 5 segundos, a cada minuto e no fim de cada turno.
+The header shows the goal, the branch, the start date and how long this session has been running. A second line, only when there is something to say, shows files with uncommitted changes, commits made since the goal started, and blocked tasks in red. Git is read at most every 5 seconds, every minute and at the end of each turn.
 
-Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho. As feitas aparecem por padrão, riscadas e em cinza; "Hide done" (tecla `h`) as esconde, e com elas escondidas a recém-feita só some depois do brilho. Depois de adicionar uma tarefa ou ideia, o cursor continua no mesmo campo para a próxima. Quando o painel pega o teclado, o cursor começa em New task (ou no campo do objetivo, se não houver objetivo).
+When a task is done, it glows for a second and the progress bar slides to its new length. Done tasks are shown by default, struck through and gray; "Hide done" (key `h`) hides them, and while they are hidden a task that was just finished disappears only after its glow. After you add a task or an idea, the cursor stays in the same field for the next one. When the panel takes the keyboard, the cursor starts in "New task" (or in the goal field, when there is no goal).
 
-Tocar numa tarefa ou ideia abre a tela dela: Back no topo e, no rodapé, as ações. Rename troca o título; Edit abre o detalhe; numa tarefa, Mark done; numa ideia, Promote leva a ideia para as tarefas desta sessão, com o detalhe, e a tira do backlog (sem objetivo ativo, a ideia oferece "use as goal" no lugar). Delete apaga, sempre com uma pergunta antes.
+Tapping a task or an idea opens its screen: Back at the top and the actions at the bottom. Rename changes the title; Edit opens the details; on a task, Mark done; on an idea, Promote turns it into a task of this session, with its details, and removes it from the backlog (with no active goal, the idea offers "use as goal" instead). Delete always asks first.
 
 ### History
 
-Cada sessão fechada aparece com o objetivo, uma minibarra de progresso e a data. Tocar numa sessão abre a tela dela, só de leitura: branch, datas, progresso, resumo, decisões e tarefas, lidos do arquivo que o `/end` grava em `slate/sessions/`. Se o arquivo não existir mais, a tela avisa.
+Every ended session is listed with its goal, a mini progress bar, the date, the branch and the number of commits ("no branch" or "no commits" when there were none). Tapping a session opens a read-only screen with its branch, dates, progress, summary, decisions and tasks, read from the file `/end` writes in `slate/sessions/`.
 
 ### Notes
 
-Um bloco livre de markdown para ditar ideias e registrar insights que ainda não estão prontos para o backlog. Fica no `SLATE.md`, na seção `## Notes`, e vale entre sessões. O Claude recebe as notas no contexto, cortadas, sem tratá-las como tarefas. Com o terminal em tela cheia (ou no app desktop), a aba é um editor livre, adaptado do cc-todo: digite direto, Enter quebra a linha, cada tecla já grava e Esc devolve o teclado ao prompt. A linha do cursor aparece crua e as outras formatadas em markdown. Fora da tela cheia, os cliques não chegam ao painel, então a aba usa um campo comum: com as notas vazias, ele já aparece; com texto, `e` (Edit) abre o campo, e Enter grava. Dentro das notas, use `###` para títulos: um `## ` viraria outra seção do Slate, então ele é gravado como `###`.
+A free markdown block to dictate ideas and record insights that are not ready for the backlog yet. It lives in `SLATE.md`, in the `## Notes` section, and carries over between sessions. Claude gets the notes in its context, trimmed, and does not treat them as tasks. In fullscreen (or in the desktop app) the tab is a free editor adapted from cc-todo: type directly, Enter starts a new line, every key saves, and Esc gives the keyboard back to the prompt. The line with the cursor shows raw text and the others render as markdown. Outside fullscreen, clicks do not reach the panel, so the tab uses a plain field: it is there right away when the notes are empty; with text, `e` (Edit) opens it and Enter saves. Use `###` for headings inside the notes: a `## ` would start another section of the file, so it is saved as `###`.
 
-### Atalhos
+### Shortcuts
 
-Com o painel em foco (`/slate`, ou um clique nele):
+With the panel focused (`/slate`, or a click on it):
 
-| Tecla | Na lista | Na tela de um item |
+| Key | In the list | On an item's screen |
 |---|---|---|
-| `n` | Nova tarefa (ou o objetivo, se não houver) | Não, ao confirmar que apaga |
-| `i` | Nova ideia | |
-| `h` | Esconder ou mostrar as feitas | |
-| `p` | Sessões anteriores | Promover a ideia a tarefa |
-| `r` | | Renomear a tarefa ou a ideia |
-| `b` | | Voltar |
-| `x` | | Marcar ou desmarcar a tarefa |
-| `u` | | Usar a ideia como objetivo |
-| `d` | | Apagar a tarefa ou a ideia |
-| `e` | Editar as notas (na aba Notes) | Editar o detalhe |
-| `y` | | Sim, ao confirmar que apaga |
+| `n` | New task (or the goal, when there is none) | No, when confirming a delete |
+| `i` | New idea | |
+| `h` | Hide or show done tasks | |
+| `p` | Past sessions | Promote the idea to a task |
+| `r` | | Rename the task or idea |
+| `b` | | Back |
+| `x` | | Mark the task done or not done |
+| `u` | | Use the idea as the goal |
+| `d` | | Delete the task or idea |
+| `e` | Edit the notes (Notes tab) | Edit the details |
+| `y` | | Yes, when confirming a delete |
 
-Enquanto um campo de digitar tem o foco, as letras são texto, não atalhos.
+While a text field has the focus, letters are text, not shortcuts.
 
-### Sons
+### Sounds
 
-Um tique curto a cada tarefa feita, e um acorde quando todas terminam ou a sessão fecha. Para desligar, desmarque a opção "Sounds" nas configurações do plugin. Os dois sons são gerados por `scripts/gerar-sons.py`.
+A short tick for each finished task, and a chord when all tasks are done or the session ends. To turn them off, uncheck "Sounds" in the plugin settings. Both sounds are generated by `scripts/gerar-sons.py`.
 
-## Comandos
+## Commands
 
-| Comando | O que faz |
+| Command | What it does |
 |---|---|
-| `/slate` | Abre o painel |
-| `/goal <texto>` | Define o objetivo da sessão |
-| `/task <texto>` | Adiciona uma tarefa ao objetivo |
-| `/idea <ideia>` | Guarda uma ideia no backlog |
-| `/note <texto>` | Acrescenta uma linha às notas |
-| `/end` | Encerra a sessão com resumo e decisões |
+| `/slate` | Opens the panel |
+| `/goal <text>` | Sets the session goal |
+| `/task <text>` | Adds a task to the goal |
+| `/idea <text>` | Saves an idea to the backlog |
+| `/note <text>` | Adds a line to your notes |
+| `/end` | Ends the session with a summary and decisions |
 
-Os nomes dos comandos são sempre em inglês; as descrições e as respostas seguem a opção "Language".
+Command names are always in English; their descriptions and replies follow the "Language" setting.
 
-## Onde ficam os arquivos
+## Tools Claude uses
 
-- `SLATE.md`, na raiz do projeto: objetivo, tarefas, backlog, notas e histórico, com as seções `## Goal`, `## Tasks`, `## Backlog`, `## Notes` e `## History`. Pode ser editado à mão.
-- `slate/sessions/AAAA-MM-DD-<objetivo>.md`: o resumo de cada sessão encerrada.
+Slate gives Claude these tools: `read`, `goal`, `tasks_add`, `task_mark`, `backlog_add`, `backlog_promote`, `backlog_delete` and `end` (as `mcp__slate__*`). With each message Claude also gets a short summary of the slate: the goal, the tasks, the backlog size, the current branch and a few rules.
 
-Por padrão, os dois ficam fora do git: o Slate acrescenta `SLATE.md` e `slate/` ao `.gitignore`. Para versionar, ligue a opção "Version the slate in git" nas configurações do plugin.
+## Where the files live
 
-### Vindo do caderno
+- `SLATE.md`, at the project root: goal, tasks, backlog, notes and history, in the sections `## Goal`, `## Tasks`, `## Backlog`, `## Notes` and `## History`. You can edit it by hand.
+- `slate/sessions/YYYY-MM-DD-<goal>.md`: the summary of each ended session.
 
-Este plugin se chamava caderno. Num projeto que só tem o `CADERNO.md`, a primeira sessão escreve o `SLATE.md` a partir dele. O `CADERNO.md` e a pasta `caderno/sessoes/` ficam onde estão, sem mudança, e as sessões antigas continuam abrindo no History.
+By default both stay out of git: Slate adds `SLATE.md` and `slate/` to `.gitignore`. To keep them in git, turn on "Version the slate in git" in the plugin settings.
 
-## Idioma
+### Coming from caderno
 
-O painel vem em inglês, e o Claude escreve objetivo, tarefas, ideias e resumos em inglês. Para usar o português, mude a opção "Language" para "Português" nas configurações do plugin. O formato do `SLATE.md` é o mesmo nos dois idiomas. O que só o Claude lê (o contexto de cada mensagem, as respostas das ferramentas e os erros) vem sempre em inglês; a opção diz em que idioma ele escreve no Slate.
+This plugin used to be called caderno. In a project that only has `CADERNO.md`, the first session writes `SLATE.md` from it. `CADERNO.md` and the `caderno/sessoes/` folder stay where they are, unchanged, and the old sessions still open in History.
 
-## Detalhes no SLATE.md
+## Language
 
-O detalhe de uma tarefa ou ideia fica logo abaixo do item, uma linha `> ` para cada linha dele:
+The panel is in English, and Claude writes the goal, tasks, ideas and summaries in English. For Portuguese, set "Language" to "Português" in the plugin settings. The format of `SLATE.md` is the same in both languages. What only Claude reads (the context of each message, tool results and errors) is always in English; the setting decides the language Claude writes in.
+
+## Details in SLATE.md
+
+The details of a task or idea sit right below it, one `> ` line per line:
 
 ```markdown
 ## Tasks
@@ -106,19 +112,23 @@ O detalhe de uma tarefa ou ideia fica logo abaixo do item, uma linha `> ` para c
   > Free above $100.
 ```
 
-Itens sem detalhe continuam funcionando como antes.
+Items without details work as before.
 
-## Foco da sessão
+## Session focus
 
-Cada sessão tem um objetivo, e de preferência uma branch. A cada mensagem, o Claude recebe a branch atual e uma regra de foco: um pedido fora do objetivo, se for pequeno, ele faz e avisa numa linha; se for maior, para antes e oferece guardar no backlog, incluir mesmo assim, ou encerrar a sessão e começar outra. Se a branch mudar desde o início do objetivo, ele avisa. Um objetivo registrado no `main` ou `master` vem com a sugestão de uma branch (por exemplo `feat/checkout-em-1-passo`), criada só com o seu ok. Nada bloqueia o trabalho, e fora de um repositório git as linhas de branch não aparecem.
+Each session has one goal, and ideally one branch. With each message, Claude gets the current branch and a focus rule: a request outside the goal, if it is small, Claude does and says so in one line; if it is bigger, Claude stops first and offers to save it to the backlog, include it anyway, or end this session and start another. If the branch changes after the goal started, Claude says so. A goal set on `main` or `master` comes with a suggested branch name (for example `feat/one-step-checkout`), created only with your ok. Nothing blocks your work, and outside a git repository there are no branch lines.
 
-## Dois terminais no mesmo projeto
+## Two terminals in the same project
 
-Não há trava: dois terminais abertos na mesma pasta usam o mesmo `SLATE.md` e os dois podem mudar o Slate. Cada mudança relê o arquivo logo antes de gravar, então uma não apaga a outra. Só duas mudanças no mesmo instante podem colidir, e aí vale a última.
+There is no lock: two terminals open in the same folder share the same `SLATE.md`, and both can change it. Each change re-reads the file right before writing, so one does not erase the other. Only two changes at the very same moment can collide, and then the last one wins.
 
-## Desenvolvimento
+## Development
 
 ```
 claude plugin test
 claude plugin validate .
 ```
+
+## License
+
+MIT. The notes editor is adapted from cc-todo by zihzihtw (MIT).
