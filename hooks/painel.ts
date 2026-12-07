@@ -18,6 +18,8 @@ export type VistaPainel = {
   aberto: Aberto | null
   /** Uma sessão do History aberta na tela dela; `dados` é null quando o arquivo não existe. */
   sessao: { indice: number; dados: DadosSessao | null } | null
+  /** O arquivo de cada sessão do History, na mesma ordem; null quando não existe. */
+  dadosSessoes: (DadosSessao | null)[]
   confirmandoApagar: boolean
   /** A largura do corpo do painel, em colunas. */
   largura: number
@@ -127,6 +129,8 @@ const TEXTOS = {
     resumo: 'Summary',
     decisoes: 'Decisions',
     semArquivoSessao: 'Session file not found',
+    semBranch: 'no branch',
+    commitsSessao: (n?: number) => (n === undefined ? 'commits not recorded' : n === 0 ? 'no commits' : n === 1 ? '1 commit' : `${n} commits`),
     renomear: 'Rename',
     tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
@@ -174,6 +178,8 @@ const TEXTOS = {
     resumo: 'Resumo',
     decisoes: 'Decisões',
     semArquivoSessao: 'Arquivo da sessão não encontrado',
+    semBranch: 'sem branch',
+    commitsSessao: (n?: number) => (n === undefined ? 'commits não registrados' : n === 0 ? 'sem commits' : n === 1 ? '1 commit' : `${n} commits`),
     renomear: 'Renomear',
     tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
@@ -570,7 +576,12 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     )
   }
 
-  // History: cada sessão em duas linhas, o objetivo (toque para abrir) e a minibarra com a data
+  // Branch e commits de uma sessão, sempre ditos: sem eles, a linha avisa em vez de sumir
+  function gitDaSessao(dados: DadosSessao | null | undefined) {
+    return `${dados?.branch || tx.semBranch} · ${tx.commitsSessao(dados?.commits)}`
+  }
+
+  // History: cada sessão em três linhas, o objetivo (toque para abrir) e a minibarra com a data
   function abaHistorico(): unknown[] {
     if (!c.historico.length) return [Box({ marginTop: 1, children: [cinza(tx.semHistorico)] })]
     return c.historico.map((h, i) =>
@@ -587,6 +598,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
             Box({ flexShrink: 0, children: [cinza('›')] }),
           ),
           minibarra(h.feitas, h.total, ` · ${dataCurta(h.data, idioma)}`),
+          cinza(gitDaSessao(v.dadosSessoes[i])),
         ],
       }),
     )
@@ -600,7 +612,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       Box({
         flexDirection: 'column',
         marginTop: 2,
-        children: [t(tx.sessao, { color: DESTAQUE }), t(h.objetivo, { wrap: 'wrap' }), cinza([dados?.branch, datas].filter(Boolean).join(' · ')), minibarra(h.feitas, h.total)],
+        children: [t(tx.sessao, { color: DESTAQUE }), t(h.objetivo, { wrap: 'wrap' }), cinza(`${gitDaSessao(dados)} · ${datas}`), minibarra(h.feitas, h.total)],
       }),
     ]
     if (!dados) {

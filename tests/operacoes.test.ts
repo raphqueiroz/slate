@@ -247,3 +247,10 @@ test('renomear tarefa e ideia troca só o título; vazio é recusado', () => {
   expect(erroDe(() => renomearTarefa(c, 1, '   ')) instanceof ErroCaderno).toBe(true)
   expect(erroDe(() => renomearIdeia(c, 3, 'x')) instanceof ErroCaderno).toBe(true)
 })
+
+test('fecharSessao grava os commits da sessão; sem git, grava um traço', () => {
+  const com = fecharSessao(comObjetivo(), { resumo: 'r', decisoes: [], hoje: '2026-12-07', commits: 3 })
+  expect(com.sessao.conteudo).toContain('- Tarefas: 0/0\n- Commits: 3\n')
+  const sem = fecharSessao(comObjetivo(), { resumo: 'r', decisoes: [], hoje: '2026-12-07' })
+  expect(sem.sessao.conteudo).toContain('- Commits: —\n')
+})

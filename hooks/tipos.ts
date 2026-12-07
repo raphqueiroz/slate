@@ -29,6 +29,8 @@ export type DadosSessao = {
   inicio?: string
   fim?: string
   branch?: string
+  /** Commits feitos na sessão; ausente quando o arquivo não registrou (sessões antigas ou sem git). */
+  commits?: number
   resumo: string
   decisoes: string[]
   tarefas: Tarefa[]

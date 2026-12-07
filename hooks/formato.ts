@@ -214,6 +214,8 @@ export function lerSessao(md: string): DadosSessao {
     }
     const branch = /^- Branch:\s*(.+?)\s*$/.exec(l)
     if (branch && branch[1] !== '—') dados.branch = branch[1]
+    const commits = /^- Commits:\s*(\d+)\s*$/.exec(l)
+    if (commits) dados.commits = Number(commits[1])
   }
   const resumo = semFimEmBranco(secoes[chave('Resumo')] ?? []).join('\n')
   if (resumo !== '_sem resumo_') dados.resumo = resumo

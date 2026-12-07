@@ -1,5 +1,5 @@
 // As ferramentas que o Claude usa para ler e editar o caderno.
-import { type Io, carregar, gravarSessao, hojeLocal, lerBranch, renovarTrava, salvar } from './armazenamento'
+import { type Io, carregar, gravarSessao, hojeLocal, lerBranch, lerInfoGit, renovarTrava, salvar } from './armazenamento'
 import { escreverCaderno } from './formato'
 import {
   ErroCaderno,
@@ -101,7 +101,10 @@ export async function fecharEGravar(
 ): Promise<{ caminho: string; devolvidas: number }> {
   if (ctx.somenteLeitura) throw new ErroCaderno(SO_LEITURA)
   const antes = await carregar(io)
-  const { caderno, sessao } = fecharSessao(antes, { ...d, hoje: hojeLocal(ctx.agoraMs) })
+  // Os commits desde o início do objetivo; fora do git (ou sem data de início), não há o que contar
+  const inicio = antes.objetivo?.inicio || undefined
+  const git = inicio ? await lerInfoGit(io, inicio).catch(() => undefined) : undefined
+  const { caderno, sessao } = fecharSessao(antes, { ...d, hoje: hojeLocal(ctx.agoraMs), commits: git?.commits })
   const caminho = await gravarSessao(io, sessao)
   const historico = caderno.historico.map((h, i) => (i === 0 ? { ...h, arquivo: caminho } : h))
   await alterar(io, ctx, () => ({ ...caderno, historico }))

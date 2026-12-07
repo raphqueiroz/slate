@@ -76,6 +76,20 @@ let sons = true
 let aberto: Aberto | null = null
 // A sessão do History aberta na tela dela, com o que foi lido do arquivo (null: não há arquivo)
 let sessao: { indice: number; dados: DadosSessao | null } | null = null
+// Os arquivos de sessões fechadas não mudam: cada um é lido uma vez
+const sessoesLidas = new Map<string, DadosSessao | null>()
+async function lerArquivoSessao(io: Io, arquivo: string | undefined): Promise<DadosSessao | null> {
+  if (!arquivo) return null
+  if (sessoesLidas.has(arquivo)) return sessoesLidas.get(arquivo) ?? null
+  let dados: DadosSessao | null = null
+  try {
+    if (await io.existe(arquivo)) dados = lerSessao(await io.ler(arquivo))
+  } catch {
+    dados = null
+  }
+  sessoesLidas.set(arquivo, dados)
+  return dados
+}
 let confirmandoApagar = false
 // O último caderno visto por esta sessão: comparar com ele diz o que acabou de mudar.
 let ultimo: Caderno | null = null
@@ -303,6 +317,7 @@ export function register(on, options) {
       feitasEscondidas,
       aberto,
       sessao,
+      dadosSessoes: aba === 'historico' ? await Promise.all(caderno.historico.map((h) => lerArquivoSessao(io, h.arquivo))) : [],
       confirmandoApagar,
       largura,
       altura: e.props?.scroll?.bodyRows ?? 0,
@@ -388,13 +403,7 @@ export function register(on, options) {
       abrirSessao: async (i) => {
         const h = caderno.historico[i]
         if (!h) return
-        let dados: DadosSessao | null = null
-        try {
-          if (h.arquivo && (await io.existe(h.arquivo))) dados = lerSessao(await io.ler(h.arquivo))
-        } catch {
-          dados = null
-        }
-        sessao = { indice: i, dados }
+        sessao = { indice: i, dados: await lerArquivoSessao(io, h.arquivo) }
         $.ui.invalidate('ui.render')
       },
       voltar: () => {

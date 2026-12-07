@@ -1038,7 +1038,7 @@ test('em português, Rename é Renomear', PT, async ($, on) => {
 const COM_HISTORICO = {
   'CADERNO.md': '## Histórico\n- 2026-12-07 · checkout · 1/2 · caderno/sessoes/2026-12-07-checkout.md\n- 2026-12-01 · antiga · 3/3\n',
   'caderno/sessoes/2026-12-07-checkout.md':
-    '# checkout\n\n- Data: 2026-12-05 → 2026-12-07\n- Branch: feat/checkout\n- Tarefas: 1/2\n\n## Resumo\nFizemos o resumo.\n\n## Decisões\n- cupom fica para depois\n\n## Tarefas\n- [x] resumo\n- [ ] frete\n',
+    '# checkout\n\n- Data: 2026-12-05 → 2026-12-07\n- Branch: feat/checkout\n- Tarefas: 1/2\n- Commits: 2\n\n## Resumo\nFizemos o resumo.\n\n## Decisões\n- cupom fica para depois\n\n## Tarefas\n- [x] resumo\n- [ ] frete\n',
 }
 
 test('cada linha do History mostra o objetivo, uma minibarra de progresso e a data', async ($, on) => {
@@ -1057,7 +1057,7 @@ test('tocar numa sessão abre a tela dela: branch, datas, resumo, decisões e ta
   expect((await ui.find({ key: 'voltar' }))?.props.label).toBe('Back')
   expect((await ui.find({ type: 'Text', text: exato('Session') }))?.props.color).toBe('claude')
   expect(await ui.find({ type: 'Text', text: exato('checkout') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('feat/checkout · Dec 5 → Dec 7') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('feat/checkout · 2 commits · Dec 5 → Dec 7') })).toBeDefined()
   for (const titulo of ['Summary', 'Decisions', 'Tasks']) {
     expect((await ui.find({ type: 'Text', text: exato(titulo) }))?.props.color).toBe('claude')
   }
@@ -1077,6 +1077,27 @@ test('sessão sem arquivo: a tela diz que o arquivo não foi encontrado', async 
   await ui.press({ key: 'abrir-h-1' })
   expect(await ui.find({ type: 'Text', text: exato('antiga') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Session file not found') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('no branch · commits not recorded · Dec 1') })).toBeDefined()
+})
+
+test('cada linha do History diz a branch e os commits, e avisa quando não há', async ($, on) => {
+  const arquivos = {
+    ...COM_HISTORICO,
+    'CADERNO.md': COM_HISTORICO['CADERNO.md'] + '- 2026-11-30 · local · 1/1 · caderno/sessoes/local.md\n',
+    'caderno/sessoes/local.md': '# local\n\n- Data: 2026-11-30 → 2026-11-30\n- Branch: —\n- Tarefas: 1/1\n- Commits: 0\n\n## Resumo\nr\n',
+  }
+  const { ui } = await abrir($, on, { arquivos })
+  await ui.press({ key: 'aba-historico' })
+  expect(await ui.find({ type: 'Text', text: exato('feat/checkout · 2 commits') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('no branch · commits not recorded') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('no branch · no commits') })).toBeDefined()
+})
+
+test('em português: sem branch e commits não registrados', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: COM_HISTORICO })
+  await ui.press({ key: 'aba-historico' })
+  expect(await ui.find({ type: 'Text', text: exato('sem branch · commits não registrados') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('feat/checkout · 2 commits') })).toBeDefined()
 })
 
 test('em português: Sessão, Resumo e Decisões', PT, async ($, on) => {

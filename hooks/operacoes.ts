@@ -169,7 +169,7 @@ export function slug(texto: string): string {
 
 export function fecharSessao(
   c: Caderno,
-  d: { resumo: string; decisoes: string[]; hoje: string },
+  d: { resumo: string; decisoes: string[]; hoje: string; commits?: number },
 ): { caderno: Caderno; sessao: { caminho: string; conteudo: string } } {
   const objetivo = c.objetivo
   if (!objetivo) throw new ErroCaderno('Não há objetivo ativo para fechar.')
@@ -188,6 +188,7 @@ export function fecharSessao(
         `- Data: ${objetivo.inicio || '?'} → ${d.hoje}`,
         `- Branch: ${objetivo.branch || '—'}`,
         `- Tarefas: ${feitas}/${total}`,
+        `- Commits: ${d.commits ?? '—'}`,
       ].join('\n'),
       ['## Resumo', d.resumo.trim() || '_sem resumo_'].join('\n'),
       ['## Decisões', ...(decisoes.length > 0 ? decisoes.map((x) => '- ' + x) : ['_nenhuma_'])].join('\n'),

@@ -154,6 +154,7 @@ const SESSAO_MD = `# checkout
 - Data: 2026-12-05 → 2026-12-07
 - Branch: feat/checkout
 - Tarefas: 1/2
+- Commits: 4
 
 ## Resumo
 Fizemos o resumo.
@@ -174,6 +175,7 @@ test('lerSessao lê datas, branch, resumo, decisões e tarefas do arquivo da ses
     inicio: '2026-12-05',
     fim: '2026-12-07',
     branch: 'feat/checkout',
+    commits: 4,
     resumo: 'Fizemos o resumo.\nFaltou o frete.',
     decisoes: ['cupom fica para depois', 'sem frete grátis'],
     tarefas: [
