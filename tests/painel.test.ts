@@ -28,14 +28,21 @@ async function abrir($, on, o: { arquivos?: Record<string, string>; kv?: Record<
   store(on, o.kv)
   sessao(on)
   git(on, { branch: 'feat/x' })
-  mock.clock(on, { now: HOJE_MS })
+  const relogio = mock.clock(on, { now: HOJE_MS })
+  const sons: string[] = []
   on('tool.register', () => ({ value: undefined }))
   on('command.register', () => ({ value: undefined }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('session.start', () => ({ cwd: '/work' }))
+  on('audio.play', ($, e) => {
+    sons.push(e.clip.asset)
+    return { value: undefined }
+  })
+  on('turn.start', ($, e) => ({ turnId: e.turnId }))
+  on('turn.complete', () => ({ text: '' }))
   await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
   const ui = await $.ui.mount(PANE)
-  return { d, ui }
+  return { d, ui, relogio, sons }
 }
 
 /** Um texto exato do painel, para não casar por pedaço com outro. */
@@ -52,22 +59,23 @@ async function abaAtiva(ui, nomes = ['Tasks', 'History']): Promise<string | unde
 
 // --- Abas ---
 
-test('abre na aba Tasks, com duas abas e a seta de recolher', async ($, on) => {
+test('abre na aba Tasks, com duas abas e sem seta de recolher', async ($, on) => {
   const { ui } = await abrir($, on)
   expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
   expect(await ui.find({ key: 'aba-historico' })).toBeDefined()
   expect(await ui.find({ key: 'aba-backlog' })).toBe(undefined)
   expect(await ui.find({ key: 'aba-sessao' })).toBe(undefined)
-  expect((await ui.find({ key: 'recolher' }))?.text).toBe('▾')
+  expect(await ui.find({ key: 'recolher' })).toBe(undefined)
   expect(await abaAtiva(ui)).toBe('Tasks')
 })
 
-test('a aba ativa tem o sublinhado laranja e a outra fica apagada', async ($, on) => {
+test('a aba ativa tem o sublinhado na cor de destaque do tema, sem negrito, e a outra fica em cinza', async ($, on) => {
   const { ui } = await abrir($, on)
   const ativa = await ui.find({ type: 'Text', text: exato('Tasks') })
-  expect(ativa?.props).toMatchObject({ bold: true, underline: true, color: '#e8825a' })
+  expect(ativa?.props).toMatchObject({ underline: true, color: 'claude' })
+  expect(ativa?.props.bold).toBeFalsy()
   const outra = await ui.find({ type: 'Text', text: exato('History') })
-  expect(outra?.props.dimColor).toBe(true)
+  expect(outra?.props.color).toBe('inactive')
   expect(outra?.props.underline).toBeFalsy()
 })
 
@@ -107,31 +115,45 @@ test('o desenho não usa emojis em nenhuma aba', async ($, on) => {
 
 // --- Tasks: objetivo e tarefas ---
 
-test('sem objetivo: o campo fica numa caixa arredondada, com + e um exemplo', async ($, on) => {
+test('sem objetivo: o campo é uma linha simples, com + e um exemplo, sem caixa', async ($, on) => {
   const { ui } = await abrir($, on)
   const campo = await ui.find({ key: 'objetivo' })
   expect(campo?.props).toMatchObject({ label: '+', placeholder: 'What is the goal of this session?' })
-  const caixa = (await ui.findAll({ type: 'Box' })).find((b) => b.props.borderStyle === 'round')
-  expect(caixa?.props.borderColor).toBe('#7a7fd0')
+  expect((await ui.findAll({ type: 'Box' })).filter((b) => b.props.borderStyle)).toHaveLength(0)
 })
 
-test('sem objetivo: definir o objetivo mostra o cartão com branch, data e nada por fazer', async ($, on) => {
+test('sem objetivo: definir o objetivo mostra o cabeçalho com branch, data e nada por fazer', async ($, on) => {
   const { d, ui } = await abrir($, on)
   await ui.input({ key: 'objetivo', text: 'checkout' })
   expect(ler(d, 'CADERNO.md')).toContain('## Objetivo\ncheckout')
   const titulo = await ui.find({ type: 'Text', text: exato('checkout') })
-  expect(titulo?.props.bold).toBe(true)
+  expect(titulo).toBeDefined()
+  expect(titulo?.props.bold).toBeFalsy()
   expect(await ui.find({ type: 'Text', text: exato('feat/x · since Dec 7') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Nothing to do yet') })).toBeDefined()
   expect(await ui.find({ key: 'objetivo' })).toBe(undefined)
   expect((await ui.find({ key: 'nova-tarefa' }))?.props).toMatchObject({ label: '+', placeholder: 'New task…' })
 })
 
-test('o objetivo fica num cartão de borda arredondada', async ($, on) => {
-  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n' } })
+test('sem caixas nem fundos: linhas ─ da largura do painel separam as seções', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- b\n' } })
   await ui.press({ key: 'continuar' })
-  const cartoes = (await ui.findAll({ type: 'Box' })).filter((b) => b.props.borderStyle === 'round')
-  expect(cartoes.length).toBe(3) // o cartão do objetivo, a caixa da nova tarefa e a da nova ideia
+  const caixas = await ui.findAll({ type: 'Box' })
+  expect(caixas.filter((b) => b.props.borderStyle)).toHaveLength(0)
+  expect(caixas.filter((b) => b.props.backgroundColor)).toHaveLength(0)
+  // 60 colunas do corpo menos 1 de margem de cada lado
+  const linhas = await ui.findAll({ type: 'Text', text: exato('─'.repeat(58)) })
+  expect(linhas.length).toBeGreaterThanOrEqual(2)
+  expect(linhas.every((l) => l.props.color === 'subtle')).toBe(true)
+})
+
+test('nenhum texto usa negrito nem o efeito apagado do terminal', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n\n## Backlog\n- c\n' } })
+  const elementos = [...(await ui.findAll({ type: 'Text' })), ...(await ui.findAll({ type: 'Button' }))]
+  for (const el of elementos) {
+    expect(el.props.bold).toBeFalsy()
+    expect(el.props.dimColor).toBeFalsy()
+  }
 })
 
 test('a barra de progresso mostra feitas e total', async ($, on) => {
@@ -225,15 +247,16 @@ test('a pergunta da sessão anterior some quando o objetivo muda por outro camin
 
 // --- Tasks: backlog na mesma aba ---
 
-test('o backlog fica na aba Tasks, abaixo das tarefas', async ($, on) => {
+test('o backlog fica na aba Tasks, abaixo das tarefas, com a contagem em cinza', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- b\n- c\n' } })
   await ui.press({ key: 'continuar' })
-  expect(await ui.find({ type: 'Text', text: exato('Backlog (2)') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('Backlog') })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: exato('2') }))?.props.color).toBe('inactive')
   expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
   expect(await ui.find({ key: 'nova-ideia' })).toBeDefined()
   const ordem = (await ui.findAll({})).map((el) => el.key ?? el.text)
-  expect(ordem.indexOf('nova-tarefa')).toBeLessThan(ordem.indexOf('Backlog (2)'))
-  expect(ordem.indexOf('Backlog (2)')).toBeLessThan(ordem.indexOf('nova-ideia'))
+  expect(ordem.indexOf('nova-tarefa')).toBeLessThan(ordem.indexOf('Backlog'))
+  expect(ordem.indexOf('Backlog')).toBeLessThan(ordem.indexOf('nova-ideia'))
   expect(ordem.indexOf('nova-ideia')).toBeLessThan(ordem.indexOf('sessoes-anteriores'))
 })
 
@@ -249,7 +272,7 @@ test('guardar uma ideia no backlog', async ($, on) => {
   await ui.input({ key: 'nova-ideia', text: 'cor' })
   expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor')
   expect(await ui.find({ type: 'Text', text: exato('cor') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Backlog (1)') })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato('1') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('No ideas saved yet') })).toBe(undefined)
 })
 
@@ -260,7 +283,7 @@ test('sem objetivo: um item do backlog vira o objetivo', async ($, on) => {
   const md = ler(d, 'CADERNO.md') as string
   expect(md).toContain('## Objetivo\nb')
   expect(md).toContain('## Backlog\n- a\n')
-  expect((await ui.find({ type: 'Text', text: exato('b') }))?.props.bold).toBe(true)
+  expect(await ui.find({ type: 'Text', text: exato('b') })).toBeDefined()
 })
 
 test('com objetivo: os itens do backlog não oferecem "use as goal"', async ($, on) => {
@@ -286,21 +309,6 @@ test('histórico: cada sessão com objetivo, data e progresso, todas elas', asyn
   expect(await ui.find({ type: 'Text', text: exato('d') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('No closed sessions yet') })).toBe(undefined)
 })
-
-// --- Recolher ---
-
-test('a seta recolhe o painel numa linha, e tocar nela abre de novo', async ($, on) => {
-  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' } })
-  await ui.press({ key: 'recolher' })
-  expect(await ui.find({ key: 'aba-tarefas' })).toBe(undefined)
-  expect(await ui.find({ key: 't-1' })).toBe(undefined)
-  expect((await ui.find({ key: 'expandir' }))?.text).toBe('▸ Caderno 1/2')
-  await ui.press({ key: 'expandir' })
-  expect(await ui.find({ key: 'expandir' })).toBe(undefined)
-  expect(await ui.find({ key: 'aba-tarefas' })).toBeDefined()
-})
-
-// --- Só leitura ---
 
 test('só leitura: aviso e nenhum controle de alteração em nenhuma aba', async ($, on) => {
   const { ui } = await abrir($, on, {
@@ -396,8 +404,8 @@ test('abrir uma tarefa mostra uma tela só com ela, e Back volta', async ($, on)
   expect(await ui.find({ key: 'aba-tarefas' })).toBe(undefined)
   expect(await ui.find({ key: 'nova-tarefa' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('resumo') })).toBe(undefined)
-  expect((await ui.find({ key: 'voltar' }))?.text).toBe('‹ Back')
-  expect((await ui.find({ type: 'Text', text: exato('frete') }))?.props.bold).toBe(true)
+  expect((await ui.find({ key: 'voltar' }))?.props.label).toBe('Back')
+  expect(await ui.find({ type: 'Text', text: exato('frete') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Task 1 · pending') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
   await ui.press({ key: 'voltar' })
@@ -485,7 +493,7 @@ test('em português: a tela do item', PT, async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'abrir-t-1' })
-  expect((await ui.find({ key: 'voltar' }))?.text).toBe('‹ Voltar')
+  expect((await ui.find({ key: 'voltar' }))?.props.label).toBe('Voltar')
   expect(await ui.find({ type: 'Text', text: exato('Tarefa 1 · pendente') })).toBeDefined()
   expect((await ui.find({ key: 'detalhe' }))?.props.placeholder).toBe('Detalhes…')
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Marcar como feita')
@@ -497,6 +505,161 @@ test('em português: a tela do item', PT, async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato('Apagar?') })).toBeDefined()
   expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Sim')
   expect((await ui.find({ key: 'apagar-nao' }))?.text).toBe('Não')
+})
+
+// --- Cores do tema ---
+
+test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [~] b\n- [x] c\n- [!] d\n' },
+  })
+  const cor = async (sinal: string) => (await ui.find({ type: 'Text', text: exato(sinal) }))?.props.color
+  expect(await cor('○')).toBe('inactive')
+  expect(await cor('◐')).toBe('claude')
+  expect(await cor('●')).toBe('success')
+  expect(await cor('⊘')).toBe('error')
+  for (const b of await ui.findAll({ type: 'Button' })) expect(b.props.color).toBe(undefined)
+})
+
+// --- Tarefa atual ---
+
+test('a tarefa atual (a primeira em andamento) ganha ▸ na cor de destaque', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n- [~] c\n' },
+  })
+  const marcas = await ui.findAll({ type: 'Text', text: exato('▸') })
+  expect(marcas).toHaveLength(1)
+  expect(marcas[0].props.color).toBe('claude')
+  const ordem = (await ui.findAll({ type: 'Text' })).map((t) => t.text)
+  expect(ordem.indexOf('▸')).toBe(ordem.indexOf('c') - 3) // ▸, sinal, número, nome
+})
+
+test('sem tarefa em andamento, a atual é a primeira pendente; tudo feito, nenhuma', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n- [ ] b\n' } })
+  expect(await ui.findAll({ type: 'Text', text: exato('▸') })).toHaveLength(1)
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 't-2' })
+  expect(await ui.findAll({ type: 'Text', text: exato('▸') })).toHaveLength(0)
+})
+
+// --- Atalhos ---
+
+test('atalhos na lista: h esconde feitas, n e i levam aos campos, p abre o histórico', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
+  await ui.press({ key: 'continuar' })
+  expect((await ui.find({ key: 'feitas' }))?.props.hotkey).toBe('h')
+  expect((await ui.find({ key: 'atalho-tarefa' }))?.props).toMatchObject({ hotkey: 'n', label: 'New task' })
+  expect((await ui.find({ key: 'atalho-ideia' }))?.props).toMatchObject({ hotkey: 'i', label: 'New idea' })
+  expect((await ui.find({ key: 'sessoes-anteriores' }))?.props).toMatchObject({ hotkey: 'p', label: 'Past sessions' })
+  await ui.press({ key: 'sessoes-anteriores' })
+  expect(await abaAtiva(ui)).toBe('History')
+})
+
+test('n leva o foco ao campo da nova tarefa, e aí as letras deixam de ser atalhos', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [x] a\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'atalho-tarefa' })
+  expect((await ui.find({ key: 'feitas' }))?.props.hotkey).toBe(undefined)
+  expect((await ui.find({ key: 'atalho-ideia' }))?.props.hotkey).toBe(undefined)
+})
+
+test('i leva o foco ao campo da nova ideia', async ($, on) => {
+  const { ui } = await abrir($, on)
+  await ui.press({ key: 'atalho-ideia' })
+  expect((await ui.find({ key: 'sessoes-anteriores' }))?.props.hotkey).toBe(undefined)
+})
+
+test('atalhos na tela do item: b volta, x marca, u usa, d apaga e y/n confirmam', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n\n## Backlog\n- b\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect((await ui.find({ key: 'voltar' }))?.props.hotkey).toBe('b')
+  expect((await ui.find({ key: 'marcar' }))?.props.hotkey).toBe('x')
+  await ui.press({ key: 'voltar' })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'apagar' }))?.props.hotkey).toBe('d')
+  await ui.press({ key: 'apagar' })
+  expect((await ui.find({ key: 'apagar-sim' }))?.props.hotkey).toBe('y')
+  expect((await ui.find({ key: 'apagar-nao' }))?.props.hotkey).toBe('n')
+})
+
+test('atalho u na tela de uma ideia, quando não há objetivo', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- b\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'usar' }))?.props.hotkey).toBe('u')
+})
+
+// --- Movimento ---
+
+test('a tarefa recém-feita brilha na cor de destaque por um segundo', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 't-1' })
+  expect((await ui.find({ type: 'Text', text: exato('a') }))?.props.color).toBe('claude')
+  await relogio.advance(1000)
+  const depois = await ui.find({ type: 'Text', text: exato('a') })
+  expect(depois?.props.color).toBe('inactive')
+  expect(depois?.props.strikethrough).toBe(true)
+})
+
+test('a barra desliza até o novo tamanho', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 't-1' })
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBe(undefined)
+  await relogio.advance(400)
+  expect(await ui.find({ type: 'Text', text: exato('━'.repeat(10)) })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: exato(' 1/2') })).toBeDefined()
+})
+
+test('enquanto o Claude trabalha, o ▸ da tarefa atual pulsa devagar, e para no fim do turno', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  const corDoMarcador = async () => (await ui.find({ type: 'Text', text: exato('▸') }))?.props.color
+  expect(await corDoMarcador()).toBe('claude')
+  await $.turn.start({ text: 'oi', turnId: 't1' })
+  await relogio.advance(700)
+  expect(await corDoMarcador()).toBe('inactive')
+  await relogio.advance(700)
+  expect(await corDoMarcador()).toBe('claude')
+  await relogio.advance(700)
+  await $.turn.complete({ turnId: 't1', answer: '', durationMs: 1, isAborted: false, reason: 'answer' })
+  expect(await corDoMarcador()).toBe('claude')
+  await relogio.advance(2000)
+  expect(await corDoMarcador()).toBe('claude')
+})
+
+test('turnos de subagentes não fazem o marcador pulsar', async ($, on) => {
+  const { ui, relogio } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  await $.turn.start({ text: '', turnId: 't2', agentId: 'sub' })
+  await relogio.advance(700)
+  expect((await ui.find({ type: 'Text', text: exato('▸') }))?.props.color).toBe('claude')
+})
+
+// --- Som ---
+
+test('som: um tique a cada tarefa feita e um acorde quando todas terminam', async ($, on) => {
+  const { ui, sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n- [ ] b\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 't-1' })
+  expect(sons).toEqual(['sons/tique.wav'])
+  await ui.press({ key: 't-1' })
+  expect(sons).toEqual(['sons/tique.wav'])
+  await $.tool.call({ tool: 'mcp__caderno__tarefa_marcar', numero: 1, estado: 'feita' })
+  await $.tool.call({ tool: 'mcp__caderno__tarefa_marcar', numero: 2, estado: 'feita' })
+  expect(sons).toEqual(['sons/tique.wav', 'sons/tique.wav', 'sons/acorde.wav'])
+})
+
+test('som: um acorde quando a sessão fecha', async ($, on) => {
+  const { sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  await $.tool.call({ tool: 'mcp__caderno__fechar', resumo: 'r' })
+  expect(sons).toEqual(['sons/acorde.wav'])
+})
+
+test('som desligado pela opção Sons', { options: { sons: false } }, async ($, on) => {
+  const { ui, sons } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 't-1' })
+  expect(sons).toEqual([])
 })
 
 // --- Outros mods ---

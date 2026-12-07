@@ -12,7 +12,7 @@ import {
 } from './operacoes'
 import type { Caderno, Estado } from './tipos'
 
-export type CtxFerramenta = { somenteLeitura: boolean; versionar: boolean; agoraMs: number; aoMudar: () => void }
+export type CtxFerramenta = { somenteLeitura: boolean; versionar: boolean; agoraMs: number; aoMudar: (c: Caderno) => void }
 
 export const SO_LEITURA = 'O caderno está aberto em outra sessão; aqui ele é só leitura.'
 
@@ -87,7 +87,7 @@ export async function alterar(io: Io, ctx: CtxFerramenta, fn: (c: Caderno) => Ca
   const c = fn(await carregar(io))
   await salvar(io, c, { versionar: ctx.versionar })
   await renovarTrava(io, ctx.agoraMs)
-  ctx.aoMudar()
+  ctx.aoMudar(c)
   return c
 }
 

@@ -20,10 +20,38 @@ O painel precisa da tela cheia do Claude Code. Ele abre sozinho ao lado da conve
 1. **Abra a sessão.** O Claude pergunta o objetivo. Escreva no campo de objetivo do painel, use `/objetivo <texto>`, ou escolha um item do backlog com "use as goal".
 2. **Aprove um plano.** O Claude registra cada passo como tarefa e marca o andamento.
 3. **Anote sem interromper.** Use `/nota <ideia>` para o backlog e `/tarefa <texto>` para uma tarefa nova. Os dois funcionam enquanto o Claude trabalha. Os campos "New task…" e "New idea…" do painel fazem o mesmo.
-4. **Veja os detalhes de um item.** A lista mostra só o nome. Toque numa tarefa ou ideia para abrir uma tela só com ela: ali você lê e edita o detalhe, marca a tarefa como feita, usa a ideia como objetivo ou apaga a ideia (com confirmação). "‹ Back" volta para a lista.
+4. **Veja os detalhes de um item.** A lista mostra só o nome. Toque numa tarefa ou ideia para abrir uma tela só com ela: ali você lê e edita o detalhe, marca a tarefa como feita, usa a ideia como objetivo ou apaga a ideia (com confirmação). "Back" (tecla `b`) volta para a lista.
 5. **Feche a sessão** com `/fechar`. O Claude escreve um resumo e as decisões, e as tarefas não concluídas voltam ao backlog, com o detalhe junto.
 
 Na sessão seguinte, o Claude já recebe o backlog e as últimas sessões.
+
+## O painel
+
+O painel usa o fundo do próprio terminal, sem caixas: linhas finas separam o objetivo, as tarefas, o backlog e o rodapé. As cores vêm do tema do Claude Code. A tarefa atual (a primeira em andamento ou, sem nenhuma, a primeira pendente) tem um `▸` na frente, que pulsa devagar enquanto o Claude trabalha.
+
+Quando uma tarefa é feita, ela brilha por um segundo e a barra de progresso desliza até o novo tamanho.
+
+### Atalhos
+
+Com o painel em foco (`/caderno`, ou um clique nele):
+
+| Tecla | Na lista | Na tela de um item |
+|---|---|---|
+| `n` | Nova tarefa (ou o objetivo, se não houver) | Não, ao confirmar que apaga |
+| `i` | Nova ideia | |
+| `h` | Esconder ou mostrar as feitas | |
+| `p` | Sessões anteriores | |
+| `b` | | Voltar |
+| `x` | | Marcar ou desmarcar a tarefa |
+| `u` | | Usar a ideia como objetivo |
+| `d` | | Apagar a ideia |
+| `y` | | Sim, ao confirmar que apaga |
+
+Enquanto um campo de digitar tem o foco, as letras são texto, não atalhos.
+
+### Sons
+
+Um tique curto a cada tarefa feita, e um acorde quando todas terminam ou a sessão fecha. Para desligar, desmarque a opção "Sons" nas configurações do plugin. Os dois sons são gerados por `scripts/gerar-sons.py`.
 
 ## Comandos
 
@@ -60,7 +88,7 @@ Cadernos sem detalhes continuam funcionando como antes.
 
 ## Dois terminais no mesmo projeto
 
-O primeiro terminal é o dono do caderno. Um segundo terminal aberto na mesma pasta mostra o caderno só para leitura, com o aviso 🔒, até o primeiro ficar 30 minutos parado.
+O primeiro terminal é o dono do caderno. Um segundo terminal aberto na mesma pasta mostra o caderno só para leitura, com o aviso "Open in another session — read only", até o primeiro ficar 30 minutos parado.
 
 ## Desenvolvimento
 

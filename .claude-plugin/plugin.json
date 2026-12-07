@@ -21,6 +21,12 @@
         "Português"
       ],
       "default": "English"
+    },
+    "sons": {
+      "type": "boolean",
+      "title": "Sons",
+      "description": "Um tique a cada tarefa feita e um acorde quando todas terminam ou a sessão fecha",
+      "default": true
     }
   }
 }

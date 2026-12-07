@@ -10,15 +10,25 @@ import {
   detalharIdeia,
   detalharTarefa,
   marcarTarefa,
+  progresso,
   usarBacklogComoObjetivo,
 } from './operacoes'
-import { type Aba, type Aberto, desenharPainel } from './painel'
+import { type Aba, type Aberto, desenharPainel, tracosCheios } from './painel'
 import type { Caderno, Idioma } from './tipos'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
 const PAINEL = 'caderno'
-// A largura que o painel pede ao abrir; a que a pessoa arrastar vale mais.
-const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40 }
+// A largura que o painel pede ao abrir (a que a pessoa arrastar vale mais) e o
+// fundo transparente: o mesmo do terminal, sem uma faixa de outra cor.
+const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40, backgroundColor: 'transparent' }
+// Os campos de digitar: com um deles em foco, as letras não viram atalhos.
+const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe'])
+const SOM_TIQUE = 'sons/tique.wav'
+const SOM_ACORDE = 'sons/acorde.wav'
+// Movimento: o brilho da tarefa feita, os passos da barra e o pulso do marcador.
+const BRILHO_MS = 1000
+const PASSO_BARRA_MS = 80
+const PULSO_MS = 700
 
 export const TEXTO_FECHAR =
   'Feche a sessão atual do caderno: escreva um resumo curto (3 a 6 linhas) do que foi feito e liste as decisões tomadas nesta sessão. Depois chame mcp__caderno__fechar com esses dados. As tarefas não concluídas voltam ao backlog sozinhas.'
@@ -43,10 +53,77 @@ let objetivoAnterior: string | null = null
 // O que o painel mostra: só a vista, nada disso vai para o CADERNO.md.
 let aba: Aba = 'tarefas'
 let feitasEscondidas = false
-let recolhido = false
+let digitando = false
+let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
 let aberto: Aberto | null = null
 let confirmandoApagar = false
+// O último caderno visto por esta sessão: comparar com ele diz o que acabou de mudar.
+let ultimo: Caderno | null = null
+// Movimento. Os temporizadores ficam aqui para não empilhar dois iguais.
+let barra: number | null = null
+let alvoBarra = 0
+let timerBarra: { cancel(): void } | null = null
+let brilhando: number[] = []
+let marcadorAceso = true
+let timerPulso: { cancel(): void } | null = null
+
+function pararTimers() {
+  timerBarra?.cancel()
+  timerBarra = null
+  timerPulso?.cancel()
+  timerPulso = null
+}
+
+function tocar($, asset: string) {
+  if (!sons) return
+  void Promise.resolve()
+    .then(() => $.audio.play({ asset }, { gain: 0.6 }))
+    .catch(() => undefined)
+}
+
+/**
+ * Depois de cada mudança feita por esta sessão: a tarefa recém-feita brilha e
+ * faz um tique; todas feitas, ou a sessão fechada, tocam o acorde.
+ */
+function reagirMudanca($, depois: Caderno) {
+  const antes = ultimo
+  ultimo = depois
+  if (!antes) return
+  if (antes.objetivo && !depois.objetivo && depois.historico.length > antes.historico.length) {
+    tocar($, SOM_ACORDE)
+    return
+  }
+  const novas = depois.tarefas
+    .map((t, i) => (t.estado === 'feita' && antes.tarefas.find((a) => a.texto === t.texto)?.estado !== 'feita' ? i : -1))
+    .filter((i) => i >= 0)
+  if (!novas.length) return
+  const p = progresso(depois)
+  const antesP = progresso(antes)
+  tocar($, p.total > 0 && p.feitas === p.total && antesP.feitas !== antesP.total ? SOM_ACORDE : SOM_TIQUE)
+  brilhando = [...brilhando, ...novas]
+  $.clock.after(BRILHO_MS, () => {
+    brilhando = brilhando.filter((i) => !novas.includes(i))
+    $.ui.invalidate('ui.render')
+  })
+}
+
+/** A barra desliza até o valor novo em poucos passos, em vez de pular. */
+function moverBarra($, alvo: number) {
+  alvoBarra = alvo
+  if (barra === null) barra = alvo
+  if (barra === alvo || timerBarra) return
+  timerBarra = $.clock.every(PASSO_BARRA_MS, () => {
+    if (barra === null || barra === alvoBarra) {
+      timerBarra?.cancel()
+      timerBarra = null
+      return
+    }
+    const falta = alvoBarra - barra
+    barra += Math.sign(falta) * Math.max(1, Math.ceil(Math.abs(falta) / 2))
+    $.ui.invalidate('ui.render')
+  })
+}
 
 function chaveObjetivo(c: Caderno): string | null {
   return c.objetivo ? c.objetivo.inicio + '|' + c.objetivo.texto : null
@@ -87,7 +164,10 @@ async function criarCtx($): Promise<CtxFerramenta> {
     somenteLeitura,
     versionar,
     agoraMs: await $.clock.now(),
-    aoMudar: () => $.ui.invalidate('ui.render'),
+    aoMudar: (c: Caderno) => {
+      reagirMudanca($, c)
+      $.ui.invalidate('ui.render')
+    },
   }
 }
 
@@ -100,16 +180,22 @@ function toast($, texto: string) {
 export function register(on, options) {
   versionar = options?.versionar === true
   idioma = options?.idioma === 'Português' ? 'pt' : 'en'
+  sons = options?.sons !== false
 
   on('session.start', async ($, e, next) => {
     const io = criarIo($)
     somenteLeitura = (await assumirTrava(io, await $.clock.now())).somenteLeitura
-    objetivoAnterior = chaveObjetivo(await carregar(io))
+    ultimo = await carregar(io)
+    objetivoAnterior = chaveObjetivo(ultimo)
     aba = 'tarefas'
     feitasEscondidas = false
-    recolhido = false
+    digitando = false
     aberto = null
     confirmandoApagar = false
+    pararTimers()
+    barra = null
+    brilhando = []
+    marcadorAceso = true
     for (const ferramenta of FERRAMENTAS) await $.tool.register(ferramenta)
     // Comandos por último: um nome recusado lança, e o resto do hook não rodaria.
     for (const comando of COMANDOS) {
@@ -129,6 +215,8 @@ export function register(on, options) {
     const io = criarIo($)
     await revisarTrava($)
     const caderno = await carregar(io)
+    const { feitas, total } = progresso(caderno)
+    moverBarra($, tracosCheios(feitas, total))
 
     /** Roda uma ação do painel: muda o caderno e redesenha; um erro do caderno vira aviso. */
     const agir = async (fn: (c: Caderno, d: { hoje: string; branch?: string }) => Caderno) => {
@@ -151,9 +239,13 @@ export function register(on, options) {
       idioma,
       aba,
       feitasEscondidas,
-      recolhido,
       aberto,
       confirmandoApagar,
+      largura: e.props?.bodyColumns ?? 40,
+      barra: barra ?? 0,
+      brilhando,
+      marcadorAceso,
+      digitando,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       adicionarTarefa: comTexto((c, t) => adicionarTarefas(c, [t])),
@@ -198,9 +290,13 @@ export function register(on, options) {
         feitasEscondidas = !feitasEscondidas
         $.ui.invalidate('ui.render')
       },
-      alternarRecolhido: () => {
-        recolhido = !recolhido
+      // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
+      // Leva o foco a um campo de digitar; um painel sem o teclado recusa, e tudo bem.
+      // O próprio pedido não passa pelo hook de foco deste mod, então marca aqui.
+      focar: (campo) => {
+        digitando = CAMPOS.has(campo)
         $.ui.invalidate('ui.render')
+        return $.ui.focus({ requestId: PAINEL, key: campo }).catch(() => undefined)
       },
       continuar: () => {
         objetivoAnterior = null
@@ -217,6 +313,37 @@ export function register(on, options) {
         }
       },
     })
+  })
+
+  // Quem tem o foco no painel: num campo de digitar, as letras são texto, não atalhos.
+  on('ui.focus', { requestId: PAINEL }, async ($, e, next) => {
+    const agora = typeof e.element === 'string' && CAMPOS.has(e.element)
+    if (agora !== digitando) {
+      digitando = agora
+      $.ui.invalidate('ui.render')
+    }
+    return next(e)
+  })
+
+  // Enquanto o Claude trabalha num turno (não num subagente), o marcador pulsa devagar.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId === undefined && !timerPulso) {
+      timerPulso = $.clock.every(PULSO_MS, () => {
+        marcadorAceso = !marcadorAceso
+        $.ui.invalidate('ui.render')
+      })
+    }
+    return next(e)
+  })
+
+  on('turn.complete', async ($, e, next) => {
+    if (e.agentId === undefined && timerPulso) {
+      timerPulso.cancel()
+      timerPulso = null
+      marcadorAceso = true
+      $.ui.invalidate('ui.render')
+    }
+    return next(e)
   })
 
   on('command.run', { command: 'caderno' }, async ($) => {

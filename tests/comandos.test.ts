@@ -85,7 +85,7 @@ test('/caderno abre o painel com foco', async ($, on) => {
   const { abertos } = await iniciar($, on)
   abertos.length = 0
   expect(await rodar($, 'caderno')).toEqual({})
-  expect(abertos).toEqual([{ id: 'caderno', title: 'Caderno', columns: 40, focus: true }])
+  expect(abertos).toEqual([{ id: 'caderno', title: 'Caderno', columns: 40, backgroundColor: 'transparent', focus: true }])
 })
 
 test('/fechar pede ao Claude o resumo', async ($, on) => {
@@ -96,7 +96,7 @@ test('/fechar pede ao Claude o resumo', async ($, on) => {
   expect(prompts.some((p) => p.includes(TEXTO_FECHAR))).toBe(true)
 })
 
-test('ao começar a sessão, o painel pede 40 colunas de largura', async ($, on) => {
+test('ao começar a sessão, o painel pede 40 colunas e fundo transparente', async ($, on) => {
   const { abertos } = await iniciar($, on)
-  expect(abertos[0]).toMatchObject({ id: 'caderno', columns: 40 })
+  expect(abertos[0]).toMatchObject({ id: 'caderno', columns: 40, backgroundColor: 'transparent' })
 })

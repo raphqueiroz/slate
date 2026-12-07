@@ -1,5 +1,5 @@
-// O desenho do painel lateral, no visual do cc-todo. Só monta a árvore; quem muda
-// o caderno são as ações. Sem emojis: só traços, círculos e setas.
+// O desenho do painel lateral: minimalista, sem caixas nem fundos, com linhas finas
+// e as cores do tema. Só monta a árvore; quem muda o caderno são as ações.
 import { progresso } from './operacoes'
 import type { Caderno, Estado, Idioma } from './tipos'
 
@@ -15,9 +15,18 @@ export type VistaPainel = {
   idioma: Idioma
   aba: Aba
   feitasEscondidas: boolean
-  recolhido: boolean
   aberto: Aberto | null
   confirmandoApagar: boolean
+  /** A largura do corpo do painel, em colunas. */
+  largura: number
+  /** Quantos traços da barra estão cheios agora: ela desliza até o valor certo. */
+  barra: number
+  /** As tarefas (de 0) que acabaram de ser feitas e brilham por um instante. */
+  brilhando: number[]
+  /** Enquanto o Claude trabalha, o marcador pisca: false é a fase apagada. */
+  marcadorAceso: boolean
+  /** Um campo de digitar tem o foco: as letras não viram atalhos. */
+  digitando: boolean
 }
 
 export type AcoesPainel = {
@@ -30,7 +39,6 @@ export type AcoesPainel = {
   fecharAnterior(): void
   trocarAba(aba: Aba): void
   alternarFeitas(): void
-  alternarRecolhido(): void
   abrir(alvo: Aberto): void
   voltar(): void
   detalharTarefa(numero: number, texto: string): void
@@ -38,17 +46,22 @@ export type AcoesPainel = {
   apagarIdeia(indice: number): void
   pedirApagar(): void
   cancelarApagar(): void
+  focar(campo: string): void
 }
 
 type Elementos = { Box; Text; Button; Input }
 
-// As cores do cc-todo, fixas para valer em qualquer tema.
-const CARTAO = '#1f2437'
-const BORDA = '#7a7fd0'
-const NOME = '#5ec4e8'
-const MARCA = '#e8825a'
-const FEITA = '#7fd88f'
-const BARRA = 20
+// Cores do tema do Claude Code: seguem o tema escolhido, sem fundo nem caixas.
+const DESTAQUE = 'claude'
+const FEITA = 'success'
+const SECUNDARIO = 'inactive'
+const LINHA = 'subtle'
+export const BARRA = 20
+
+/** Os traços cheios da barra para um progresso. */
+export function tracosCheios(feitas: number, total: number): number {
+  return total === 0 ? 0 : Math.round((feitas / total) * BARRA)
+}
 
 const MESES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -78,7 +91,9 @@ const TEXTOS = {
     usarComoObjetivo: 'use as goal',
     semHistorico: 'No closed sessions yet',
     sessoesAnteriores: 'Past sessions',
-    voltar: '‹ Back',
+    voltar: 'Back',
+    novaTarefaAtalho: 'New task',
+    novaIdeiaAtalho: 'New idea',
     tarefa: (n: number, estado: string) => `Task ${n} · ${estado}`,
     estados: { pendente: 'pending', andamento: 'in progress', feita: 'done', bloqueada: 'blocked' } as Record<Estado, string>,
     ideia: 'Idea',
@@ -109,7 +124,9 @@ const TEXTOS = {
     usarComoObjetivo: 'usar como objetivo',
     semHistorico: 'Nenhuma sessão fechada ainda',
     sessoesAnteriores: 'Sessões anteriores',
-    voltar: '‹ Voltar',
+    voltar: 'Voltar',
+    novaTarefaAtalho: 'Nova tarefa',
+    novaIdeiaAtalho: 'Nova ideia',
     tarefa: (n: number, estado: string) => `Tarefa ${n} · ${estado}`,
     estados: { pendente: 'pendente', andamento: 'em andamento', feita: 'feita', bloqueada: 'bloqueada' } as Record<Estado, string>,
     ideia: 'Ideia',
@@ -127,10 +144,16 @@ const TEXTOS = {
 const ABAS: Aba[] = ['tarefas', 'historico']
 
 const SINAL: Record<Estado, { texto: string; cor: string }> = {
-  pendente: { texto: '○', cor: BORDA },
-  andamento: { texto: '◐', cor: MARCA },
+  pendente: { texto: '○', cor: SECUNDARIO },
+  andamento: { texto: '◐', cor: DESTAQUE },
   feita: { texto: '●', cor: FEITA },
   bloqueada: { texto: '⊘', cor: 'error' },
+}
+
+/** A tarefa atual: a primeira em andamento ou, sem nenhuma, a primeira pendente. */
+export function tarefaAtual(c: Caderno): number {
+  const andando = c.tarefas.findIndex((t) => t.estado === 'andamento')
+  return andando >= 0 ? andando : c.tarefas.findIndex((t) => t.estado === 'pendente')
 }
 
 export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel) {
@@ -139,64 +162,37 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
   const tx = TEXTOS[idioma]
   const editavel = !somenteLeitura
   const t = (texto: string, props: Record<string, unknown> = {}) => Text({ ...props, children: [texto] })
-  const apagado = (texto: string) => t(texto, { dimColor: true })
+  const cinza = (texto: string, props: Record<string, unknown> = {}) => t(texto, { color: SECUNDARIO, ...props })
   const linha = (props: Record<string, unknown>, ...children) => Box({ flexDirection: 'row', ...props, children })
-  const cartao = (...children) =>
-    Box({ flexDirection: 'column', borderStyle: 'round', borderColor: BORDA, backgroundColor: CARTAO, paddingX: 1, marginTop: 1, children })
+  const regua = () => Box({ marginTop: 1, children: [t('─'.repeat(Math.max(1, v.largura - 2)), { color: LINHA })] })
+  // Um atalho só vale quando nenhum campo de digitar tem o foco.
+  const tecla = (k: string) => (v.digitando ? {} : { hotkey: k })
   const campo = (key: string, placeholder: string, onSubmit: (texto: string) => void, value = '') =>
-    Box({
-      flexDirection: 'row',
-      borderStyle: 'round',
-      borderColor: BORDA,
-      paddingX: 1,
-      marginTop: 1,
-      children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit })],
-    })
+    Box({ marginTop: 1, children: [Input({ key, label: '+', placeholder, value, submitLabel: '', onSubmit })] })
   const { feitas, total } = progresso(c)
-
-  // Recolhido: uma linha só, que abre o painel de novo
-  if (v.recolhido) {
-    const conta = c.objetivo ? [apagado(` ${feitas}/${total}`)] : []
-    return Box({
-      flexDirection: 'column',
-      paddingX: 1,
-      children: [
-        Button({
-          key: 'expandir',
-          plain: true,
-          onPress: acoes.alternarRecolhido,
-          children: [apagado('▸ '), t('Caderno', { bold: true, color: MARCA }), ...conta],
-        }),
-      ],
-    })
-  }
 
   // Um item aberto: uma tela só com ele, como uma página nova
   const item = v.aberto ? itemAberto(v.aberto) : null
   if (item) return telaDoItem(item)
 
-  // Cabeçalho: a seta colada na primeira aba e a ativa com o sublinhado laranja, como no cc-todo
   const botaoAba = (id: Aba) =>
     Button({
       key: 'aba-' + id,
       plain: true,
       onPress: () => acoes.trocarAba(id),
-      children: [v.aba === id ? t(tx.abas[id], { bold: true, underline: true, color: MARCA }) : apagado(tx.abas[id])],
+      children: [v.aba === id ? t(tx.abas[id], { underline: true, color: DESTAQUE }) : cinza(tx.abas[id])],
     })
-  const seta = Button({ key: 'recolher', label: '▾', plain: true, dimColor: true, onPress: acoes.alternarRecolhido })
-  const filhos: unknown[] = [
-    linha({ columnGap: 2 }, ...ABAS.map((id, i) => (i === 0 ? linha({ columnGap: 1 }, seta, botaoAba(id)) : botaoAba(id)))),
-  ]
+  const filhos: unknown[] = [linha({ columnGap: 3 }, ...ABAS.map(botaoAba))]
 
   if (somenteLeitura) filhos.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
-  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), ...backlog(), linkSessoes())
-  else filhos.push(...abaHistorico())
+  if (v.aba === 'tarefas') filhos.push(...abaTarefas(), regua(), ...backlog(), regua(), rodape())
+  else filhos.push(regua(), ...abaHistorico())
 
   return Box({ flexDirection: 'column', paddingX: 1, children: filhos })
 
   function abaTarefas(): unknown[] {
-    const saida: unknown[] = []
+    const saida: unknown[] = [regua()]
 
     if (editavel && v.perguntarContinuar && c.objetivo) {
       saida.push(
@@ -204,7 +200,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
           flexDirection: 'column',
           marginTop: 1,
           children: [
-            t(tx.anterior(c.objetivo.texto)),
+            t(tx.anterior(c.objetivo.texto), { wrap: 'wrap' }),
             linha(
               { columnGap: 2 },
               Button({ key: 'continuar', label: tx.continuar, onPress: acoes.continuar }),
@@ -217,72 +213,78 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
 
     if (!c.objetivo) {
       if (editavel) saida.push(campo('objetivo', tx.objetivo, acoes.definirObjetivo))
-      else saida.push(Box({ marginTop: 1, children: [apagado(tx.semObjetivo)] }))
+      else saida.push(Box({ marginTop: 1, children: [cinza(tx.semObjetivo)] }))
       return saida
     }
 
     const o = c.objetivo
     const detalhe = [o.branch, o.inicio ? tx.desde(dataCurta(o.inicio, idioma)) : ''].filter(Boolean).join(' · ')
-    const cheias = total === 0 ? 0 : Math.round((feitas / total) * BARRA)
-    const corpo: unknown[] = [t(o.texto, { bold: true, color: NOME, wrap: 'truncate-end' })]
-    if (detalhe) corpo.push(apagado(detalhe))
-    if (total === 0) corpo.push(apagado(tx.nadaPorFazer))
-    else corpo.push(linha({}, t('━'.repeat(cheias), { color: FEITA }), apagado('─'.repeat(BARRA - cheias)), apagado(` ${feitas}/${total}`)))
+    const cabeca: unknown[] = [t(o.texto, { wrap: 'wrap' })]
+    if (detalhe) cabeca.push(cinza(detalhe))
+    if (total === 0) cabeca.push(cinza(tx.nadaPorFazer))
+    else {
+      const cheias = Math.max(0, Math.min(BARRA, v.barra))
+      cabeca.push(linha({}, t('━'.repeat(cheias), { color: FEITA }), t('─'.repeat(BARRA - cheias), { color: LINHA }), cinza(` ${feitas}/${total}`)))
+    }
+    saida.push(Box({ flexDirection: 'column', marginTop: 1, children: cabeca }))
 
+    const atual = tarefaAtual(c)
+    const linhas: unknown[] = []
     c.tarefas.forEach((tarefa, i) => {
       const n = i + 1
       const feita = tarefa.estado === 'feita'
       if (feita && v.feitasEscondidas) return
-      const sinal = SINAL[tarefa.estado]
-      corpo.push(
+      const sinal = t(SINAL[tarefa.estado].texto, { color: SINAL[tarefa.estado].cor })
+      const estilo = v.brilhando.includes(i) ? { color: DESTAQUE } : feita ? { color: SECUNDARIO, strikethrough: true } : {}
+      linhas.push(
         linha(
           { columnGap: 1 },
-          editavel
-            ? Button({ key: 't-' + n, label: sinal.texto, plain: true, color: sinal.cor, onPress: () => acoes.alternarTarefa(n) })
-            : t(sinal.texto, { color: sinal.cor }),
-          apagado(`${n}.`),
-          nomeQueAbre('abrir-t-' + n, { tipo: 'tarefa', indice: i }, tarefa.texto, feita ? { dimColor: true, strikethrough: true } : {}),
-          apagado('›'),
+          i === atual ? t('▸', { color: v.marcadorAceso ? DESTAQUE : SECUNDARIO }) : t(' '),
+          editavel ? Button({ key: 't-' + n, plain: true, onPress: () => acoes.alternarTarefa(n), children: [sinal] }) : sinal,
+          cinza(`${n}.`),
+          nomeQueAbre('abrir-t-' + n, { tipo: 'tarefa', indice: i }, tarefa.texto, estilo),
+          cinza('›'),
         ),
       )
     })
+    if (linhas.length) saida.push(Box({ flexDirection: 'column', marginTop: 1, children: linhas }))
 
+    if (editavel) saida.push(campo('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa))
     if (feitas > 0) {
-      corpo.push(
-        Button({
-          key: 'feitas',
-          label: v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas,
-          plain: true,
-          dimColor: true,
-          onPress: acoes.alternarFeitas,
-        }),
+      saida.push(
+        linha(
+          {},
+          Button({
+            key: 'feitas',
+            label: v.feitasEscondidas ? tx.mostrarFeitas(feitas) : tx.esconderFeitas,
+            plain: true,
+            ...tecla('h'),
+            onPress: acoes.alternarFeitas,
+          }),
+        ),
       )
     }
-    saida.push(cartao(...corpo))
-    if (editavel) saida.push(campo('nova-tarefa', tx.novaTarefa, acoes.adicionarTarefa))
     return saida
   }
 
   // O backlog vem na mesma aba, abaixo das tarefas
   function backlog(): unknown[] {
     const n = c.backlog.length
-    const saida: unknown[] = [Box({ marginTop: 1, children: [t(n ? `Backlog (${n})` : 'Backlog', { bold: true })] })]
+    const saida: unknown[] = [Box({ marginTop: 1, children: [linha({ columnGap: 2 }, t('Backlog'), ...(n ? [cinza(String(n))] : []))] })]
     if (!n) {
-      saida.push(apagado(tx.semIdeias))
+      saida.push(cinza(tx.semIdeias))
     } else {
       const podeUsar = editavel && !c.objetivo
       saida.push(
-        cartao(
-          ...c.backlog.map((item, i) =>
-            linha(
-              { columnGap: 1 },
-              t('·', { color: BORDA }),
-              nomeQueAbre('abrir-b-' + i, { tipo: 'ideia', indice: i }, item.texto),
-              ...(podeUsar
-                ? [Button({ key: 'b-' + i, label: tx.usarComoObjetivo, plain: true, dimColor: true, onPress: () => acoes.usarBacklog(i) })]
-                : []),
-              apagado('›'),
-            ),
+        ...c.backlog.map((ideia, i) =>
+          linha(
+            { columnGap: 1 },
+            cinza('·'),
+            nomeQueAbre('abrir-b-' + i, { tipo: 'ideia', indice: i }, ideia.texto),
+            ...(podeUsar
+              ? [Button({ key: 'b-' + i, plain: true, onPress: () => acoes.usarBacklog(i), children: [cinza(tx.usarComoObjetivo)] })]
+              : []),
+            cinza('›'),
           ),
         ),
       )
@@ -291,16 +293,19 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     return saida
   }
 
-  function linkSessoes() {
-    return linha(
-      { justifyContent: 'flex-end', marginTop: 1 },
-      Button({
-        key: 'sessoes-anteriores',
-        plain: true,
-        onPress: () => acoes.trocarAba('historico'),
-        children: [t(tx.sessoesAnteriores, { color: NOME })],
-      }),
+  // O rodapé: os atalhos, cada um um botão que mostra a própria tecla
+  function rodape() {
+    const botoes: unknown[] = []
+    if (editavel) {
+      botoes.push(
+        Button({ key: 'atalho-tarefa', label: tx.novaTarefaAtalho, plain: true, ...tecla('n'), onPress: () => acoes.focar(c.objetivo ? 'nova-tarefa' : 'objetivo') }),
+        Button({ key: 'atalho-ideia', label: tx.novaIdeiaAtalho, plain: true, ...tecla('i'), onPress: () => acoes.focar('nova-ideia') }),
+      )
+    }
+    botoes.push(
+      Button({ key: 'sessoes-anteriores', label: tx.sessoesAnteriores, plain: true, ...tecla('p'), onPress: () => acoes.trocarAba('historico') }),
     )
+    return linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes)
   }
 
   /** O nome de um item na lista: tocar nele abre a tela do item. */
@@ -328,20 +333,18 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     const numero = item.indice + 1
     const ehTarefa = item.tipo === 'tarefa'
     const meta = ehTarefa && item.estado ? tx.tarefa(numero, tx.estados[item.estado]) : tx.ideia
-    const filhosTela: unknown[] = [linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, color: NOME, onPress: acoes.voltar }))]
+    const filhosTela: unknown[] = [linha({}, Button({ key: 'voltar', label: tx.voltar, plain: true, ...tecla('b'), onPress: acoes.voltar }))]
     if (somenteLeitura) filhosTela.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
     filhosTela.push(
-      cartao(
-        t(item.texto, { bold: true, color: NOME, wrap: 'wrap' }),
-        apagado(meta),
-        Box({ marginTop: 1, children: [item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : apagado(tx.semDetalhe)] }),
-      ),
+      regua(),
+      Box({ flexDirection: 'column', marginTop: 1, children: [t(item.texto, { wrap: 'wrap' }), cinza(meta)] }),
+      Box({ marginTop: 1, children: [item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe)] }),
     )
     if (!editavel) return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
 
     const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
-    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? ''))
+    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? ''), regua())
 
     const botoes: unknown[] = []
     if (ehTarefa) {
@@ -350,40 +353,42 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
           key: 'marcar',
           label: item.estado === 'feita' ? tx.desmarcar : tx.marcarFeita,
           plain: true,
-          color: FEITA,
+          ...tecla('x'),
           onPress: () => acoes.alternarTarefa(numero),
         }),
       )
     } else {
       if (!c.objetivo) {
-        botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, color: NOME, onPress: () => acoes.usarBacklog(item.indice) }))
+        botoes.push(Button({ key: 'usar', label: tx.usarComoObjetivo, plain: true, ...tecla('u'), onPress: () => acoes.usarBacklog(item.indice) }))
       }
       if (v.confirmandoApagar) {
         botoes.push(
-          t(tx.apagarPergunta, { color: MARCA }),
-          Button({ key: 'apagar-sim', label: tx.sim, plain: true, color: MARCA, onPress: () => acoes.apagarIdeia(item.indice) }),
-          Button({ key: 'apagar-nao', label: tx.nao, plain: true, dimColor: true, onPress: acoes.cancelarApagar }),
+          t(tx.apagarPergunta, { color: DESTAQUE }),
+          Button({ key: 'apagar-sim', label: tx.sim, plain: true, ...tecla('y'), onPress: () => acoes.apagarIdeia(item.indice) }),
+          Button({ key: 'apagar-nao', label: tx.nao, plain: true, ...tecla('n'), onPress: acoes.cancelarApagar }),
         )
       } else {
-        botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, dimColor: true, onPress: acoes.pedirApagar }))
+        botoes.push(Button({ key: 'apagar', label: tx.apagar, plain: true, ...tecla('d'), onPress: acoes.pedirApagar }))
       }
     }
-    filhosTela.push(linha({ columnGap: 2, marginTop: 1 }, ...botoes))
+    filhosTela.push(linha({ columnGap: 2, flexWrap: 'wrap', marginTop: 1 }, ...botoes))
     return Box({ flexDirection: 'column', paddingX: 1, children: filhosTela })
   }
 
   function abaHistorico(): unknown[] {
-    if (!c.historico.length) return [Box({ marginTop: 1, children: [apagado(tx.semHistorico)] })]
+    if (!c.historico.length) return [Box({ marginTop: 1, children: [cinza(tx.semHistorico)] })]
     return [
-      cartao(
-        ...c.historico.map((h) =>
+      Box({
+        flexDirection: 'column',
+        marginTop: 1,
+        children: c.historico.map((h) =>
           linha(
             { columnGap: 2, justifyContent: 'space-between' },
             Box({ flexShrink: 1, children: [t(h.objetivo, { wrap: 'truncate-end' })] }),
-            Box({ flexShrink: 0, children: [apagado(`${dataCurta(h.data, idioma)} · ${h.feitas}/${h.total}`)] }),
+            Box({ flexShrink: 0, children: [cinza(`${dataCurta(h.data, idioma)} · ${h.feitas}/${h.total}`)] }),
           ),
         ),
-      ),
+      }),
     ]
   }
 }
