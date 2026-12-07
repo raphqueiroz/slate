@@ -35,6 +35,8 @@ export type VistaPainel = {
   digitando: boolean
   /** A aba Notes está no modo de edição (com o campo aberto). */
   editandoNotas: boolean
+  /** O detalhe do item aberto está no modo de edição. */
+  editandoDetalhe: boolean
 }
 
 export type AcoesPainel = {
@@ -58,6 +60,7 @@ export type AcoesPainel = {
   focar(campo: string): void
   salvarNotas(texto: string): void
   editarNotas(): void
+  editarDetalhe(): void
 }
 
 type Elementos = { Box; Text; Button; Input }
@@ -417,14 +420,25 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
       Box({ flexDirection: 'column', marginTop: 2, children: cabeca }),
       // Details, no mesmo formato dos títulos das seções
       Box({ marginTop: 2, children: [titulo(tx.tituloDetalhes, 0)] }),
-      item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe),
     )
     const tela = (filhos: unknown[]) => Box({ flexDirection: 'column', paddingX: MARGEM, minHeight: v.altura, children: filhos })
-    if (!editavel) return tela(filhosTela)
+    if (!editavel) {
+      filhosTela.push(item.detalhe ? t(item.detalhe, { wrap: 'wrap' }) : cinza(tx.semDetalhe))
+      return tela(filhosTela)
+    }
 
-    const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
+    // O detalhe aparece uma vez só: o texto com Edit, ou o campo (editando, ou ainda sem detalhe)
+    if (item.detalhe && !v.editandoDetalhe) {
+      filhosTela.push(
+        t(item.detalhe, { wrap: 'wrap' }),
+        linha({ justifyContent: 'flex-end' }, Button({ key: 'editar-detalhe', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarDetalhe })),
+      )
+    } else {
+      const salvar = (texto: string) => (ehTarefa ? acoes.detalharTarefa(numero, texto) : acoes.detalharIdeia(item.indice, texto))
+      filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? '', LINHAS_DETALHE))
+    }
     // As ações vão para o pé da tela, à direita, como os atalhos da lista
-    filhosTela.push(campo('detalhe', tx.detalhes, salvar, item.detalhe ?? '', LINHAS_DETALHE), Box({ flexGrow: 1 }), regua())
+    filhosTela.push(Box({ flexGrow: 1 }), regua())
 
     const botoes: unknown[] = []
     if (ehTarefa) {

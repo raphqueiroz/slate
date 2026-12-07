@@ -51,7 +51,7 @@ Com o painel em foco (`/caderno`, ou um clique nele):
 | `x` | | Marcar ou desmarcar a tarefa |
 | `u` | | Usar a ideia como objetivo |
 | `d` | | Apagar a tarefa ou a ideia |
-| `e` | Editar as notas (na aba Notes) | |
+| `e` | Editar as notas (na aba Notes) | Editar o detalhe |
 | `y` | | Sim, ao confirmar que apaga |
 
 Enquanto um campo de digitar tem o foco, as letras são texto, não atalhos.

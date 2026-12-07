@@ -436,11 +436,21 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
   const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'abrir-t-1' })
-  // Um campo de 4 linhas: o texto longo quebra e continua à vista
+  // Com detalhe: só o texto e o Edit, sem o campo
+  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
+  expect(await ui.find({ key: 'detalhe' })).toBe(undefined)
+  expect((await ui.find({ key: 'editar-detalhe' }))?.props).toMatchObject({ label: 'Edit', hotkey: 'e' })
+  await ui.press({ key: 'editar-detalhe' })
+  // Um campo de 4 linhas, já preenchido; o texto não aparece repetido acima dele
   expect((await ui.find({ key: 'detalhe' }))?.props).toMatchObject({ label: '+', placeholder: 'Details…', value: 'Calcular pelo CEP.', rows: 4 })
+  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBe(undefined)
+  expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
   await ui.input({ key: 'detalhe', text: 'Pelo CEP, antes do pagamento.' })
   expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > Pelo CEP, antes do pagamento.')
+  // Salvo, o campo fecha e fica só o texto
+  expect(await ui.find({ key: 'detalhe' })).toBe(undefined)
   expect(await ui.find({ type: 'Text', text: exato('Pelo CEP, antes do pagamento.') })).toBeDefined()
+  expect((await ui.find({ key: 'editar-detalhe' }))?.props.hotkey).toBe('e')
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark done')
   await ui.press({ key: 'marcar' })
   expect(ler(d, 'CADERNO.md')).toContain('- [x] frete')
@@ -449,13 +459,35 @@ test('na tela da tarefa: editar o detalhe e marcar como feita', async ($, on) =>
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Mark not done')
 })
 
-test('tarefa sem detalhe: a tela diz que ainda não há detalhes', async ($, on) => {
+test('tarefa sem detalhe: só o campo vazio, sem Edit', async ($, on) => {
   const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
   await ui.press({ key: 'continuar' })
   await ui.press({ key: 'feitas' })
   await ui.press({ key: 'abrir-t-2' })
-  expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBeDefined()
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('')
+  expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBe(undefined)
+  expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
+})
+
+test('só leitura, tarefa sem detalhe: a tela diz que ainda não há detalhes', async ($, on) => {
+  const { ui } = await abrir($, on, {
+    arquivos: { 'CADERNO.md': '## Objetivo\nx\n\n## Tarefas\n- [ ] a\n' },
+    kv: { 'trava:/work': { sessao: 'outra', em: HOJE_MS - MIN } },
+  })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ type: 'Text', text: exato('No details yet') })).toBeDefined()
+  expect(await ui.find({ key: 'editar-detalhe' })).toBe(undefined)
+})
+
+test('Back no meio da edição descarta o campo: ao voltar ao item, aparece o texto de novo', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  await ui.press({ key: 'editar-detalhe' })
+  await ui.press({ key: 'voltar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect(await ui.find({ key: 'detalhe' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('Calcular pelo CEP.') })).toBeDefined()
 })
 
 test('abrir uma ideia: detalhe, use as goal e volta à lista', async ($, on) => {
@@ -519,12 +551,14 @@ test('em português: a tela do item', PT, async ($, on) => {
   expect(await ui.find({ type: 'Text', text: exato('Tarefa 1') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('pendente') })).toBeDefined()
   expect(await ui.find({ type: 'Text', text: exato('Detalhes') })).toBeDefined()
+  expect((await ui.find({ key: 'editar-detalhe' }))?.props.label).toBe('Editar')
+  await ui.press({ key: 'editar-detalhe' })
   expect((await ui.find({ key: 'detalhe' }))?.props.placeholder).toBe('Detalhes…')
   expect((await ui.find({ key: 'marcar' }))?.text).toBe('Marcar como feita')
   await ui.press({ key: 'voltar' })
   await ui.press({ key: 'abrir-b-1' })
   expect(await ui.find({ type: 'Text', text: exato('Ideia') })).toBeDefined()
-  expect(await ui.find({ type: 'Text', text: exato('Sem detalhes ainda') })).toBeDefined()
+  expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('')
   await ui.press({ key: 'apagar' })
   expect(await ui.find({ type: 'Text', text: exato('Apagar?') })).toBeDefined()
   expect((await ui.find({ key: 'apagar-sim' }))?.text).toBe('Sim')
@@ -579,6 +613,7 @@ test('uma quebra de linha digitada no detalhe vira outra linha "> " no CADERNO.m
   expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete\n  > pelo CEP\n  > antes do pagamento\n')
   // a tela do item mostra as duas linhas, e o campo volta com elas para editar
   expect(await ui.find({ type: 'Text', text: exato('pelo CEP\nantes do pagamento') })).toBeDefined()
+  await ui.press({ key: 'editar-detalhe' })
   expect((await ui.find({ key: 'detalhe' }))?.props.value).toBe('pelo CEP\nantes do pagamento')
 })
 
@@ -778,7 +813,7 @@ test('a tela da tarefa: tipo em laranja, nome, status com o sinal, Details e as 
   const todos = await ui.findAll({})
   const marcar = todos.findIndex((el) => el.key === 'marcar')
   const espaco = todos.findIndex((el) => el.type === 'Box' && el.props.flexGrow === 1)
-  expect(espaco).toBeGreaterThan(todos.findIndex((el) => el.key === 'detalhe'))
+  expect(espaco).toBeGreaterThan(todos.findIndex((el) => el.key === 'editar-detalhe'))
   expect(espaco).toBeLessThan(marcar)
   expect(todos[marcar - 1]?.props.justifyContent).toBe('flex-end')
   expect((await ui.findAll({ type: 'Box' }))[0]?.props.minHeight).toBe(30)

@@ -60,6 +60,7 @@ let aba: Aba = 'tarefas'
 let feitasEscondidas = true
 let digitando = false
 let editandoNotas = false
+let editandoDetalhe = false
 let sons = true
 // O item aberto na tela de detalhes, e se ela pergunta antes de apagar.
 let aberto: Aberto | null = null
@@ -205,6 +206,7 @@ export function register(on, options) {
     feitasEscondidas = true
     digitando = false
     editandoNotas = false
+    editandoDetalhe = false
     aberto = null
     confirmandoApagar = false
     pararTimers()
@@ -282,6 +284,7 @@ export function register(on, options) {
       marcadorAceso,
       digitando,
       editandoNotas,
+      editandoDetalhe,
     }, {
       definirObjetivo: comTexto((c, t, d) => definirObjetivo(c, t, d.hoje, d.branch)),
       // Depois de adicionar, o cursor volta ao mesmo campo para seguir digitando
@@ -297,8 +300,21 @@ export function register(on, options) {
         aberto = null
         return agir((c, d) => usarBacklogComoObjetivo(c, i, d.hoje, d.branch))
       },
-      detalharTarefa: (n, t) => agir((c) => detalharTarefa(c, n, t)),
-      detalharIdeia: (i, t) => agir((c) => detalharIdeia(c, i, t)),
+      // Salvo o detalhe, o campo fecha e fica só o texto
+      detalharTarefa: (n, t) => {
+        editandoDetalhe = false
+        digitando = false
+        return agir((c) => detalharTarefa(c, n, t))
+      },
+      detalharIdeia: (i, t) => {
+        editandoDetalhe = false
+        digitando = false
+        return agir((c) => detalharIdeia(c, i, t))
+      },
+      editarDetalhe: () => {
+        editandoDetalhe = true
+        return focarCampo('detalhe')
+      },
       apagarTarefa: (n) => {
         aberto = null
         confirmandoApagar = false
@@ -312,11 +328,14 @@ export function register(on, options) {
       abrir: (alvo) => {
         aberto = alvo
         confirmandoApagar = false
+        editandoDetalhe = false
         $.ui.invalidate('ui.render')
       },
       voltar: () => {
         aberto = null
         confirmandoApagar = false
+        editandoDetalhe = false
+        digitando = false
         $.ui.invalidate('ui.render')
       },
       pedirApagar: () => {
