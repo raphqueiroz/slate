@@ -37,6 +37,8 @@ export type VistaPainel = {
   editandoNotas: boolean
   /** O detalhe do item aberto está no modo de edição. */
   editandoDetalhe: boolean
+  /** O título do item aberto está sendo renomeado. */
+  renomeando: boolean
   /** Os cliques chegam ao painel (app desktop, ou terminal em tela cheia): Notes vira o editor livre. */
   ponteiro: boolean
   /** O painel tem o teclado. */
@@ -62,6 +64,9 @@ export type AcoesPainel = {
   apagarIdeia(indice: number): void
   apagarTarefa(numero: number): void
   promoverIdeia(indice: number): void
+  renomear(): void
+  renomearTarefa(numero: number, texto: string): void
+  renomearIdeia(indice: number, texto: string): void
   pedirApagar(): void
   cancelarApagar(): void
   focar(campo: string): void
@@ -113,6 +118,7 @@ const TEXTOS = {
     notasExemplo: 'Ideas and insights not ready for the backlog…',
     editar: 'Edit',
     promover: 'Promote',
+    renomear: 'Rename',
     tituloTarefas: 'Tasks',
     soLeitura: 'Open in another session — read only',
     anterior: (o: string) => `Previous session: "${o}"`,
@@ -155,6 +161,7 @@ const TEXTOS = {
     notasExemplo: 'Ideias e insights que ainda não vão para o backlog…',
     editar: 'Editar',
     promover: 'Promover',
+    renomear: 'Renomear',
     tituloTarefas: 'Tarefas',
     soLeitura: 'Aberto em outra sessão — só leitura',
     anterior: (o: string) => `Sessão anterior: "${o}"`,
@@ -433,7 +440,13 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (somenteLeitura) filhosTela.push(Box({ marginTop: 1, children: [t(tx.soLeitura, { color: 'warning' })] }))
 
     // O cabeçalho do item: o tipo em laranja, o nome e, numa tarefa, o sinal com o status
-    const cabeca: unknown[] = [t(ehTarefa ? tx.tipoTarefa(numero) : tx.ideia, { color: DESTAQUE }), t(item.texto, { wrap: 'wrap' })]
+    // Renomeando, o título vira um campo já preenchido, no mesmo lugar
+    const renomeando = editavel && v.renomeando
+    const salvarTitulo = (texto: string) => (ehTarefa ? acoes.renomearTarefa(numero, texto) : acoes.renomearIdeia(item.indice, texto))
+    const nome = renomeando
+      ? Input({ key: 'titulo', label: '+', value: item.texto, submitLabel: '', onSubmit: salvarTitulo })
+      : t(item.texto, { wrap: 'wrap' })
+    const cabeca: unknown[] = [t(ehTarefa ? tx.tipoTarefa(numero) : tx.ideia, { color: DESTAQUE }), nome]
     if (ehTarefa && item.estado) {
       const sinal = SINAL[item.estado]
       const piscando = item.estado === 'andamento' && !v.marcadorAceso
@@ -467,6 +480,7 @@ export function desenharPainel(ui: Elementos, v: VistaPainel, acoes: AcoesPainel
     if (item.detalhe && !v.editandoDetalhe) {
       botoes.push(Button({ key: 'editar-detalhe', label: tx.editar, plain: true, ...tecla('e'), onPress: acoes.editarDetalhe }))
     }
+    if (!renomeando) botoes.push(Button({ key: 'renomear', label: tx.renomear, plain: true, ...tecla('r'), onPress: acoes.renomear }))
     if (ehTarefa) {
       botoes.push(
         Button({

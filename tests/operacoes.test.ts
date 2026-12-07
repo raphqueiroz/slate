@@ -8,6 +8,8 @@ import {
   apagarTarefa,
   ehBranchPrincipal,
   promoverIdeia,
+  renomearIdeia,
+  renomearTarefa,
   nomeDeBranch,
   definirNotas,
   definirObjetivo,
@@ -236,4 +238,12 @@ test('promoverIdeia vira tarefa pendente com o detalhe, e sai do backlog', () =>
   expect(p.tarefas.at(-1)).toEqual({ texto: 'a', detalhe: 'det', estado: 'pendente' })
   expect(p.backlog.map((b) => b.texto)).toEqual(['b'])
   expect(erroDe(() => promoverIdeia(c, 5)) instanceof ErroCaderno).toBe(true)
+})
+
+test('renomear tarefa e ideia troca só o título; vazio é recusado', () => {
+  const c = adicionarBacklog(adicionarTarefas(comObjetivo(), ['a'], ['det']), 'b', 'dd')
+  expect(renomearTarefa(c, 1, '  novo\n título ').tarefas[0]).toEqual({ texto: 'novo título', detalhe: 'det', estado: 'pendente' })
+  expect(renomearIdeia(c, 0, 'outra').backlog[0]).toEqual({ texto: 'outra', detalhe: 'dd' })
+  expect(erroDe(() => renomearTarefa(c, 1, '   ')) instanceof ErroCaderno).toBe(true)
+  expect(erroDe(() => renomearIdeia(c, 3, 'x')) instanceof ErroCaderno).toBe(true)
 })

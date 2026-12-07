@@ -122,6 +122,22 @@ export function apagarIdeia(c: Caderno, indice: number): Caderno {
   return { ...c, backlog: c.backlog.filter((_, i) => i !== indice) }
 }
 
+/** Troca o título de uma tarefa, mantendo o estado e o detalhe. */
+export function renomearTarefa(c: Caderno, numero: number, texto: string): Caderno {
+  tarefaExiste(c, numero)
+  const novo = umaLinha(texto)
+  if (!novo) throw new ErroCaderno('Texto vazio.')
+  return { ...c, tarefas: c.tarefas.map((t, i) => (i === numero - 1 ? { ...t, texto: novo } : t)) }
+}
+
+/** Troca o título de uma ideia do backlog, mantendo o detalhe. */
+export function renomearIdeia(c: Caderno, indice: number, texto: string): Caderno {
+  ideiaExiste(c, indice)
+  const novo = umaLinha(texto)
+  if (!novo) throw new ErroCaderno('Texto vazio.')
+  return { ...c, backlog: c.backlog.map((b, i) => (i === indice ? { ...b, texto: novo } : b)) }
+}
+
 /** A ideia vira uma tarefa pendente desta sessão, com o detalhe, e sai do backlog. */
 export function promoverIdeia(c: Caderno, indice: number): Caderno {
   const item = ideiaExiste(c, indice)

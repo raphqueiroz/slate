@@ -8,6 +8,8 @@ import {
   apagarIdeia,
   apagarTarefa,
   promoverIdeia,
+  renomearIdeia,
+  renomearTarefa,
   definirNotas,
   definirObjetivo,
   detalharIdeia,
@@ -25,7 +27,7 @@ const PAINEL = 'caderno'
 // fundo transparente: o mesmo do terminal, sem uma faixa de outra cor.
 const ABRIR = { id: PAINEL, title: 'Caderno', columns: 40, backgroundColor: 'transparent' }
 // Os campos de digitar: com um deles em foco, as letras não viram atalhos.
-const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe', 'notas'])
+const CAMPOS = new Set(['objetivo', 'nova-tarefa', 'nova-ideia', 'detalhe', 'notas', 'titulo'])
 const SOM_TIQUE = 'sons/tique.wav'
 const SOM_ACORDE = 'sons/acorde.wav'
 // Movimento: o brilho da tarefa feita, os passos da barra e o pulso do marcador.
@@ -62,6 +64,7 @@ let feitasEscondidas = true
 let digitando = false
 let editandoNotas = false
 let editandoDetalhe = false
+let renomeando = false
 // O editor livre de notas disse que tem o teclado, e nada o tirou desde então.
 let notasComTeclado = false
 let saidasNotas = 0
@@ -307,6 +310,7 @@ export function register(on, options) {
       digitando,
       editandoNotas,
       editandoDetalhe,
+      renomeando,
       ponteiro: e.surface === 'desktop' || (e.surface === 'terminal' && e.viewport?.isFullscreen === true),
       painelEmFoco: e.props?.isFocused === true,
       saidasNotas,
@@ -346,6 +350,20 @@ export function register(on, options) {
         editandoDetalhe = true
         return focarCampo('detalhe')
       },
+      renomear: () => {
+        renomeando = true
+        return focarCampo('titulo')
+      },
+      renomearTarefa: (n, t) => {
+        renomeando = false
+        digitando = false
+        return agir((c) => renomearTarefa(c, n, t))
+      },
+      renomearIdeia: (i, t) => {
+        renomeando = false
+        digitando = false
+        return agir((c) => renomearIdeia(c, i, t))
+      },
       apagarTarefa: (n) => {
         aberto = null
         confirmandoApagar = false
@@ -360,12 +378,14 @@ export function register(on, options) {
         aberto = alvo
         confirmandoApagar = false
         editandoDetalhe = false
+        renomeando = false
         $.ui.invalidate('ui.render')
       },
       voltar: () => {
         aberto = null
         confirmandoApagar = false
         editandoDetalhe = false
+        renomeando = false
         digitando = false
         $.ui.invalidate('ui.render')
       },

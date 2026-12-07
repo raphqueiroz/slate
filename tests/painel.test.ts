@@ -994,6 +994,45 @@ test('em português, Promote é Promover', PT, async ($, on) => {
   expect((await ui.find({ key: 'promover' }))?.props.label).toBe('Promover')
 })
 
+// --- Rename ---
+
+test('Rename troca o título da tarefa num campo já preenchido; Enter grava e fecha', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': COM_DETALHES } })
+  await ui.press({ key: 'continuar' })
+  await ui.press({ key: 'abrir-t-1' })
+  expect((await ui.find({ key: 'renomear' }))?.props).toMatchObject({ label: 'Rename', hotkey: 'r' })
+  await ui.press({ key: 'renomear' })
+  expect((await ui.find({ key: 'titulo' }))?.props.value).toBe('frete')
+  expect(await ui.find({ key: 'renomear' })).toBe(undefined)
+  await ui.input({ key: 'titulo', text: 'frete grátis' })
+  expect(ler(d, 'CADERNO.md')).toContain('- [ ] frete grátis\n  > Calcular pelo CEP.')
+  expect(await ui.find({ key: 'titulo' })).toBe(undefined)
+  expect(await ui.find({ type: 'Text', text: exato('frete grátis') })).toBeDefined()
+})
+
+test('Rename também vale para ideias', async ($, on) => {
+  const { d, ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  await ui.press({ key: 'renomear' })
+  await ui.input({ key: 'titulo', text: 'cor do header' })
+  expect(ler(d, 'CADERNO.md')).toContain('## Backlog\n- cor do header\n')
+})
+
+test('Back no meio do Rename descarta o campo', async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  await ui.press({ key: 'renomear' })
+  await ui.press({ key: 'voltar' })
+  await ui.press({ key: 'abrir-b-0' })
+  expect(await ui.find({ key: 'titulo' })).toBe(undefined)
+})
+
+test('em português, Rename é Renomear', PT, async ($, on) => {
+  const { ui } = await abrir($, on, { arquivos: { 'CADERNO.md': '## Backlog\n- cor\n' } })
+  await ui.press({ key: 'abrir-b-0' })
+  expect((await ui.find({ key: 'renomear' }))?.props.label).toBe('Renomear')
+})
+
 // --- Cores do tema ---
 
 test('os sinais das tarefas usam as cores do tema, dentro do botão', async ($, on) => {
