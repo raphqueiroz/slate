@@ -162,10 +162,11 @@ const NO_MAIN: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inic
 const FOCO = 'Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, faça e avise numa linha que estava fora do objetivo; se for maior, pare antes e ofereça guardar no backlog, incluir mesmo assim, ou fechar esta sessão e começar outra.'
 
 test('com objetivo: branch atual, aviso de troca e regra de foco antes das regras', () => {
-  const t = montarContexto(NO_MAIN, { somenteLeitura: false, branch: 'feat/x' }).split('\n')
-  expect(t[1]).toBe('Objetivo da sessão: checkout (desde 2026-12-07, branch main)')
+  const c: Caderno = { ...CADERNO_VAZIO, objetivo: { texto: 'checkout', inicio: '2026-12-07', branch: 'feat/a' } }
+  const t = montarContexto(c, { somenteLeitura: false, branch: 'feat/x' }).split('\n')
+  expect(t[1]).toBe('Objetivo da sessão: checkout (desde 2026-12-07, branch feat/a)')
   expect(t[2]).toBe('Branch atual: feat/x')
-  expect(t[3]).toBe('Atenção: o objetivo começou na branch main; agora estamos em feat/x.')
+  expect(t[3]).toBe('Atenção: o objetivo começou na branch feat/a; agora estamos em feat/x.')
   const foco = t.indexOf(FOCO)
   expect(foco).toBeGreaterThan(3)
   expect(foco).toBe(t.findIndex((l) => l.startsWith('Regras:')) - 1)
@@ -174,7 +175,9 @@ test('com objetivo: branch atual, aviso de troca e regra de foco antes das regra
 test('objetivo no main: sugere criar a branch, com o nome, e não avisa troca', () => {
   const t = montarContexto(NO_MAIN, { somenteLeitura: false, branch: 'main' })
   expect(t).toContain('Branch atual: main')
-  expect(t).toContain('O objetivo está no main: sugira ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo feat/checkout).')
+  expect(t).toContain(
+    'O objetivo está no main: sugira uma vez ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo feat/checkout); se ele recusar, siga no main.',
+  )
   expect(t).not.toContain('Atenção: o objetivo começou')
 })
 
@@ -222,4 +225,16 @@ test('git ausente: a mensagem segue com o contexto, sem linha de branch', async 
   const t = await mensagem($, on, { ausente: true })
   expect(t.startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
   expect(t).not.toContain('Branch atual')
+})
+
+test('objetivo começado no main e agora na branch sugerida: sem aviso de troca', () => {
+  const t = montarContexto(NO_MAIN, { somenteLeitura: false, branch: 'feat/checkout' })
+  expect(t).toContain('Branch atual: feat/checkout')
+  expect(t).not.toContain('Atenção: o objetivo começou')
+})
+
+test('só leitura no main: não sugere criar branch (a pasta é a mesma da outra sessão)', () => {
+  const t = montarContexto(NO_MAIN, { somenteLeitura: true, branch: 'main' })
+  expect(t).toContain('Branch atual: main')
+  expect(t).not.toContain('O objetivo está no')
 })

@@ -156,11 +156,11 @@ test('as ferramentas dizem que o detalhe é opcional', () => {
 test('objetivo registrado no main sugere uma branch', async ($, on) => {
   await iniciar($, on, { branch: 'main' })
   expect(await chamar($, 'objetivo', { texto: 'Checkout em 1 passo' })).toBe(
-    'Objetivo registrado: "Checkout em 1 passo". Sugestão: crie a branch feat/checkout-em-1-passo antes de começar.',
+    'Objetivo registrado: "Checkout em 1 passo". Sugestão para o Raph: criar a branch feat/checkout-em-1-passo antes de começar (pergunte antes de criar).',
   )
 })
 
 test('objetivo registrado no master também sugere (numa branch de feature, não: ver o teste de registro)', async ($, on) => {
   await iniciar($, on, { branch: 'master' })
-  expect(await chamar($, 'objetivo', { texto: 'x' })).toContain('Sugestão: crie a branch feat/x antes de começar.')
+  expect(await chamar($, 'objetivo', { texto: 'x' })).toContain('Sugestão para o Raph: criar a branch feat/x antes de começar (pergunte antes de criar).')
 })

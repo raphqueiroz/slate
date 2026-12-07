@@ -67,3 +67,9 @@ Foco: compare cada pedido do Raph com o objetivo. Fora dele: se for pequeno, fa�
 
 - **Contexto:** linha da branch atual; aviso de troca; sugestão no `main`; regra de foco; nada de branch fora do git.
 - **Ferramenta de objetivo:** a sugestão de nome aparece no `main` e não aparece numa branch de feature.
+
+## Ajustes depois da revisão
+
+- Sem aviso de troca quando o objetivo começou no `main`/`master`: ir para a branch sugerida é o esperado.
+- A sugestão de branch no contexto vale uma vez ("se ele recusar, siga no main") e não aparece em sessão só leitura, que divide a pasta com a outra sessão.
+- A resposta da ferramenta passou a ser "Sugestão para o Raph: criar a branch X antes de começar (pergunte antes de criar).", para não soar como ordem.

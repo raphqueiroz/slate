@@ -125,7 +125,7 @@ export async function tratarFerramenta(io: Io, nome: string, args: Record<string
       case 'objetivo': {
         const branch = await lerBranch(io)
         const c = await alterar(io, ctx, (c) => definirObjetivo(c, texto(args.texto), hojeLocal(ctx.agoraMs), branch))
-        const sugestao = ehBranchPrincipal(branch) ? ` Sugestão: crie a branch ${nomeDeBranch(c.objetivo?.texto ?? '')} antes de começar.` : ''
+        const sugestao = ehBranchPrincipal(branch) ? ` Sugestão para o Raph: criar a branch ${nomeDeBranch(c.objetivo?.texto ?? '')} antes de começar (pergunte antes de criar).` : ''
         return `Objetivo registrado: "${c.objetivo?.texto}".${sugestao}`
       }
       case 'tarefas_adicionar': {

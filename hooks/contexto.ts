@@ -66,9 +66,15 @@ function montarLinhas(c: Caderno, o: { somenteLeitura: boolean; branch?: string 
   linhas.push(`Objetivo da sessão: ${texto}${desde ? ` (${desde})` : ''}`)
   if (o.branch) {
     linhas.push(`Branch atual: ${o.branch}`)
-    if (branch && branch !== o.branch) linhas.push(`Atenção: o objetivo começou na branch ${branch}; agora estamos em ${o.branch}.`)
-    if (ehBranchPrincipal(o.branch)) {
-      linhas.push(`O objetivo está no ${o.branch}: sugira ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo ${nomeDeBranch(texto)}).`)
+    // Sair do main para a branch do objetivo é o que se espera, não uma troca a avisar
+    if (branch && branch !== o.branch && !ehBranchPrincipal(branch)) {
+      linhas.push(`Atenção: o objetivo começou na branch ${branch}; agora estamos em ${o.branch}.`)
+    }
+    // Em só leitura a pasta é a mesma da outra sessão: trocar de branch aqui mexeria nela
+    if (ehBranchPrincipal(o.branch) && !o.somenteLeitura) {
+      linhas.push(
+        `O objetivo está no ${o.branch}: sugira uma vez ao Raph criar uma branch para ele antes de alterar arquivos (por exemplo ${nomeDeBranch(texto)}); se ele recusar, siga no ${o.branch}.`,
+      )
     }
   }
   if (c.tarefas.length) {
