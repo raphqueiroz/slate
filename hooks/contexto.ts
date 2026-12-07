@@ -1,0 +1,50 @@
+// O resumo do caderno que vai junto com cada mensagem do Raph para o Claude.
+import { MARCADOR } from './formato'
+import { progresso } from './operacoes'
+import type { Caderno } from './tipos'
+
+const MAX_TAREFAS = 15
+const MAX_BACKLOG = 10
+const MAX_HISTORICO = 3
+
+const SO_LEITURA = 'Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.'
+const SEM_OBJETIVO =
+  'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__caderno__objetivo.'
+const REGRAS =
+  'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.'
+
+const resto = (total: number, max: number) => (total > max ? `… e mais ${total - max}` : '')
+
+/** Itens numa linha só, separados por "•", com o corte no fim. */
+function emLinha(itens: string[], max: number): string {
+  return [...itens.slice(0, max).map((i) => '• ' + i), resto(itens.length, max)].filter(Boolean).join(' ')
+}
+
+export function montarContexto(c: Caderno, o: { somenteLeitura: boolean }): string {
+  const linhas = ['[Caderno do projeto]']
+  if (o.somenteLeitura) linhas.push(SO_LEITURA)
+
+  if (!c.objetivo) {
+    linhas.push(SEM_OBJETIVO)
+    if (c.backlog.length) linhas.push(`Backlog (${c.backlog.length}): ${emLinha(c.backlog, MAX_BACKLOG)}`)
+    if (c.historico.length) {
+      const h = c.historico.map((l) => `${l.data} · ${l.objetivo} · ${l.feitas}/${l.total}`)
+      linhas.push(`Últimas sessões: ${emLinha(h, MAX_HISTORICO)}`)
+    }
+    return linhas.join('\n')
+  }
+
+  const { inicio, branch, texto } = c.objetivo
+  const desde = [inicio && `desde ${inicio}`, branch && `branch ${branch}`].filter(Boolean).join(', ')
+  linhas.push(`Objetivo da sessão: ${texto}${desde ? ` (${desde})` : ''}`)
+  if (c.tarefas.length) {
+    const { feitas, total } = progresso(c)
+    linhas.push(`Tarefas ${feitas}/${total}:`)
+    c.tarefas.slice(0, MAX_TAREFAS).forEach((t, i) => linhas.push(`${i + 1}. [${MARCADOR[t.estado]}] ${t.texto}`))
+    const r = resto(c.tarefas.length, MAX_TAREFAS)
+    if (r) linhas.push(r)
+  }
+  if (c.backlog.length) linhas.push(`Backlog: ${c.backlog.length} itens guardados (não executar sem o Raph pedir).`)
+  linhas.push(REGRAS)
+  return linhas.join('\n')
+}

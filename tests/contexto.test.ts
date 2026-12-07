@@ -1,0 +1,68 @@
+import { expect, mock, test } from 'claude-code/testing'
+import { montarContexto } from '../hooks/contexto'
+import { CADERNO_VAZIO } from '../hooks/formato'
+import { adicionarBacklog, adicionarTarefas, definirObjetivo } from '../hooks/operacoes'
+import type { Caderno } from '../hooks/tipos'
+import { disco, git, sessao, store } from './apoio'
+
+const comBacklog = (c: Caderno, itens: string[]) => itens.reduce(adicionarBacklog, c)
+
+test('sem objetivo: pede o objetivo e lista backlog e últimas sessões', () => {
+  const c: Caderno = {
+    ...comBacklog(CADERNO_VAZIO, ['a', 'b']),
+    historico: [{ data: '2026-12-05', objetivo: 'onboarding', feitas: 5, total: 8 }],
+  }
+  const t = montarContexto(c, { somenteLeitura: false })
+  expect(t.split('\n')[0]).toBe('[Caderno do projeto]')
+  expect(t).toContain(
+    'Nenhum objetivo ativo. Antes de começar qualquer trabalho, pergunte ao Raph qual é o objetivo desta sessão (ele pode escolher um item do backlog) e registre com mcp__caderno__objetivo.',
+  )
+  expect(t).toContain('Backlog (2): • a • b')
+  expect(t).toContain('Últimas sessões: • 2026-12-05 · onboarding · 5/8')
+})
+
+test('com objetivo: objetivo, tarefas numeradas, backlog contado e regras', () => {
+  let c = definirObjetivo(CADERNO_VAZIO, 'checkout', '2026-12-07', 'feat/checkout')
+  c = adicionarTarefas(c, ['a', 'b'])
+  c = { ...c, tarefas: [{ texto: 'a', estado: 'feita' }, c.tarefas[1]], backlog: ['x'] }
+  const t = montarContexto(c, { somenteLeitura: false })
+  expect(t).toContain('Objetivo da sessão: checkout (desde 2026-12-07, branch feat/checkout)')
+  expect(t).toContain('Tarefas 1/2:\n1. [x] a\n2. [ ] b')
+  expect(t).toContain('Backlog: 1 itens guardados (não executar sem o Raph pedir).')
+  expect(t).toContain(
+    'Regras: quando um plano for aprovado, registre cada passo com mcp__caderno__tarefas_adicionar; marque o andamento com mcp__caderno__tarefa_marcar; ideias fora do objetivo vão para o backlog com mcp__caderno__backlog_adicionar. O Raph fecha a sessão com /fechar.',
+  )
+})
+
+test('listas longas são cortadas', () => {
+  const textos = Array.from({ length: 20 }, (_, i) => 't' + (i + 1))
+  const c = adicionarTarefas(definirObjetivo(CADERNO_VAZIO, 'x', '2026-12-07'), textos)
+  const t = montarContexto(c, { somenteLeitura: false })
+  expect(t).toContain('Tarefas 0/20:')
+  expect(t).toContain('15. [ ] t15\n… e mais 5')
+  expect(t).not.toContain('t16')
+  const b = montarContexto(comBacklog(CADERNO_VAZIO, Array.from({ length: 12 }, (_, i) => 'b' + i)), { somenteLeitura: false })
+  expect(b).toContain('• b9 … e mais 2')
+})
+
+test('só leitura avisa na primeira linha depois do título', () => {
+  const t = montarContexto(CADERNO_VAZIO, { somenteLeitura: true })
+  expect(t.split('\n')[1]).toBe('Atenção: o caderno está aberto em outra sessão; aqui ele é só leitura.')
+})
+
+test('cada mensagem leva o caderno no contexto, sem perder o que já havia', async ($, on) => {
+  disco(on, { 'CADERNO.md': '## Objetivo\ncheckout\n' })
+  store(on)
+  sessao(on)
+  git(on)
+  mock.clock(on, { now: 1000 })
+  on('tool.register', () => ({ value: undefined }))
+  on('command.register', () => ({ value: undefined }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('session.start', () => ({ cwd: '/work' }))
+  on('prompt.submit', ($, e) => ({ text: e.text, context: e.context }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  const r = await $.prompt.submit({ text: 'oi', context: ['antes'] })
+  expect(r.context[0]).toBe('antes')
+  expect(r.context[1].startsWith('[Caderno do projeto]\nObjetivo da sessão: checkout')).toBe(true)
+})

@@ -1,4 +1,5 @@
-import { type Io, assumirTrava } from './armazenamento'
+import { type Io, assumirTrava, carregar, renovarTrava } from './armazenamento'
+import { montarContexto } from './contexto'
 import { type CtxFerramenta, FERRAMENTAS, tratarFerramenta } from './ferramentas'
 
 const PREFIXO_FERRAMENTA = 'mcp__caderno__'
@@ -102,6 +103,13 @@ export function register(on, options) {
       void $.prompt.submit({ text: TEXTO_FECHAR, asUser: true })
     })
     return {}
+  })
+
+  on('prompt.submit', async ($, e, next) => {
+    const io = criarIo($)
+    await renovarTrava(io, await $.clock.now())
+    const texto = montarContexto(await carregar(io), { somenteLeitura })
+    return next({ ...e, context: [...(e.context ?? []), texto] })
   })
 
   on('tool.call', async ($, e, next) => {
