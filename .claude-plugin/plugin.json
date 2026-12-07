@@ -2,6 +2,7 @@
   "name": "slate",
   "version": "0.1.0",
   "description": "A small notebook beside Claude in the terminal: the session goal, tasks, backlog, notes and history in a side panel",
+  "icon": "./assets/icon.png",
   "author": {
     "name": "Raph"
   },

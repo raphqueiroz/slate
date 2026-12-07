@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#171717"/>
+  <!-- em andamento: anel com a metade esquerda preenchida -->
+  <circle cx="512" cy="688" r="126.0" fill="none" stroke="#D97757" stroke-width="28"/>
+  <path d="M 512 574 A 114 114 0 0 0 512 802 Z" fill="#D97757"/>
+  <!-- feita: disco cheio -->
+  <circle cx="512" cy="336" r="140" fill="#4EBA65"/>
+</svg>
